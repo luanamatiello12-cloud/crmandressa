@@ -338,6 +338,7 @@ textarea.inp{resize:vertical;min-height:80px}
 @media (prefers-reduced-motion: reduce){.toast{transition:none}}
 
 .stack,.chat,.list,.hbars,.tl,.opts,.form,.paper,.sheet,.col{grid-template-columns:minmax(0,1fr)}
+.btn.ouvindo{background:var(--risk);color:var(--bg);border-color:var(--risk)}
 .bnav{display:none}
 .nl-add{margin-top:8px;background:var(--leaf-soft);color:var(--leaf);border:1.5px dashed var(--leaf);white-space:normal;text-align:left;font-size:14.5px;padding:12px}
 .nl-add:hover{background:var(--leaf);color:var(--bg);border-style:solid}
@@ -773,7 +774,7 @@ VIEWS.inicio=()=>{
    ${on.kpis?kpis:''}${on.atalhos?atalhos:''}
    <div class="grid g-dash"><div class="grid" style="align-content:start">${col1}</div><div class="grid" style="align-content:start">${col2}</div></div>`;
 };
-function evtHtml(e){
+function evtHtml(e){if(e.k==='p')return `<div class="evt" style="border-left-color:var(--line-2)"><span class="t">${e.h}</span><div class="m"><b>${esc(e.t)}</b><small>${esc(e.s||'')}</small></div><span class="tag">Compromisso</span></div>`;
   const k=e.k==='x'?'x':e.k==='f'?'f':'';
   return `<button type="button" class="evt ${k}" ${e.c?(e.campo?`data-campo="${e.campo}"`:`data-cli="${e.c}"`):''}><span class="t">${e.h}</span><div class="m"><b>${esc(e.t)}</b><small>${esc(e.s||'')}</small></div>${e.k==='x'?'<span class="tag b">Google</span>':e.k==='f'?'<span class="tag y">Campo</span>':''}</button>`;
 }
@@ -880,11 +881,52 @@ VIEWS.visitas=()=>{
 
 /* ---------- Registrar visita ---------- */
 const AUDIO='Visitei a Cooperativa Alfa. Conversei com o gerente comercial. Temos oportunidade de trabalhar o DKB358PRO4 na safrinha. Preciso retornar na próxima semana com os resultados dos ensaios.';
-const GENERICAS=['cooperativa','coop','revenda','agropecuária','agropecuaria','loja','fazenda','sítio','sitio','agro','insumos'];
-function organizar(txt,padrao){
-  const t=txt.toLowerCase();let melhor=null,pts=0;
+const GENERICAS=['campo','cooperativa','coop','revenda','agropecuária','agropecuaria','loja','fazenda','sítio','sitio','agro','insumos'];
+function acharCliente(t){let melhor=null,pts=0;
   D.clientes.forEach(c=>{const n=c.nome.toLowerCase().replace('·',' ');let p=t.includes(n)?100:0;n.split(/\s+/).filter(w=>w.length>=4&&!GENERICAS.includes(w)).forEach(w=>{if(t.includes(w))p+=w.length});if(c.tipo==='Loja'&&p&&!t.includes(c.unidade.toLowerCase()))p=0;if(p>pts){pts=p;melhor=c}});
-  const c=melhor||cli(padrao)||D.clientes[0];
+  return melhor}
+function lerQuando(t){
+  let d=null,h=null;
+  if(/depois de amanh/.test(t))d=add(2);else if(/amanh/.test(t))d=add(1);else if(/(^|\s)hoje/.test(t))d=add(0);
+  if(!d){const ds=[['domingo'],['segunda'],['terça','terca'],['quarta'],['quinta'],['sexta'],['sábado','sabado']];ds.forEach((ns,i)=>{if(!d&&ns.some(n=>t.includes(n))){let n=(i-HOJE.getDay()+7)%7;if(n===0)n=7;d=add(n)}})}
+  const m1=/(\d{1,2})\/(\d{1,2})/.exec(t);if(m1){d=new Date(HOJE.getFullYear(),+m1[2]-1,+m1[1]);if(d<HOJE)d.setFullYear(d.getFullYear()+1)}
+  const m2=/dia (\d{1,2})(?: de (janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))?/.exec(t);
+  if(m2){const mes=m2[2]?MESES.indexOf(m2[2].replace('marco','março')):HOJE.getMonth();d=new Date(HOJE.getFullYear(),mes,+m2[1]);if(d<HOJE)d=m2[2]?new Date(HOJE.getFullYear()+1,mes,+m2[1]):new Date(HOJE.getFullYear(),mes+1,+m2[1])}
+  if(/meio[- ]dia/.test(t))h=[12,0];
+  const mh=/(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?/.exec(t.replace(/(\d{1,2})\/(\d{1,2})/g,''))||/(?:às|as)\s+(\d{1,2})(?:\s*e\s*(\d{1,2}))?/.exec(t);
+  if(!h&&mh&&+mh[1]<24)h=[+mh[1],+(mh[2]||0)];
+  if(h&&h[0]<12&&/(da tarde|de tarde|da noite|de noite)/.test(t))h[0]+=12;
+  return {d:d?iso(d):null,h:h?String(h[0]).padStart(2,'0')+':'+String(h[1]).padStart(2,'0'):null};
+}
+function preencherEvento(){
+  const txt=($('#ev-voz').value||'').trim();if(!txt){toast('Fale ou escreva o compromisso primeiro');return}
+  const t=txt.toLowerCase();
+  const tipo=/reuni/.test(t)?'Reunião':/liga|telefon/.test(t)?'Ligação':/campo|avalia|lavoura/.test(t)?'Campo':/visit/.test(t)?'Visita':'Compromisso';
+  document.querySelectorAll('#ev-t button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.evt===tipo));
+  const c=acharCliente(t);$('#ev-c').value=c?c.id:'';
+  const q=lerQuando(t);if(q.d)$('#ev-d').value=q.d;if(q.h)$('#ev-h').value=q.h;
+  const m=/(?:sobre|para tratar de|pra tratar de|assunto)\s+(.+)/i.exec(txt);
+  const W=x=>new RegExp('(?<![\\wÀ-ÿ])(?:'+x+')(?![\\wÀ-ÿ])','gi');
+  const limpo=[ 'depois de amanh[ãa]','amanh[ãa]','hoje','(?:na |no |nesta |neste |pr[óo]xima |pr[óo]ximo )?(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira)?(?: que vem)?','dia \\d{1,2}(?: de [a-zç]+)?','\\d{1,2}/\\d{1,2}','(?:[àa]s |a partir das )?\\d{1,2}\\s*(?:h|:|horas?)\\s*(?:\\d{2})?','[àa]s \\d{1,2}(?: e \\d{1,2})?','(?:ao |de )?meio[- ]dia','(?:da|de) (?:manh[ãa]|tarde|noite)' ].reduce((a,x)=>a.replace(W(x),' '),txt).replace(/\s{2,}/g,' ').replace(/\s+([,.])/g,'$1').trim();
+  $('#ev-s').value=(m?m[1]:limpo||txt).replace(/[.!?,\s]+$/,'').slice(0,90);
+  const falt=[!q.d&&'a data',!q.h&&'o horário'].filter(Boolean);
+  toast(falt.length?'Preenchi o que entendi. Confira '+falt.join(' e ')+'.':'Campos preenchidos. Confira e toque em Agendar.');
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function ditar(alvo,btn){
+  if(!alvo)return;
+  if(!SR){toast('Neste aparelho, toque no campo e use o microfone do teclado para ditar');alvo.focus();return}
+  if(S.ouvindo){try{S.ouvindo.stop()}catch(_){}return}
+  const r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=false;
+  const base=alvo.value.trim()?alvo.value.trim()+' ':'';btn.classList.add('ouvindo');btn.lastChild.textContent='Ouvindo… toque para parar';S.ouvindo=r;
+  r.onresult=e=>{let x='';for(const res of e.results)x+=res[0].transcript;alvo.value=base+x;alvo.dispatchEvent(new Event('input',{bubbles:true}))};
+  r.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'O navegador não liberou o microfone aqui. Use o microfone do teclado.':e.error==='no-speech'?'Não ouvi nada. Tente de novo.':'Não consegui ouvir. Use o microfone do teclado.')};
+  r.onend=()=>{S.ouvindo=null;btn.classList.remove('ouvindo');btn.lastChild.textContent='Falar';if(alvo.id==='ev-voz'&&alvo.value.trim())preencherEvento()};
+  try{r.start()}catch(_){S.ouvindo=null;btn.classList.remove('ouvindo');btn.lastChild.textContent='Falar';toast('Use o microfone do teclado para ditar')}
+}
+function organizar(txt,padrao){
+  const t=txt.toLowerCase();
+  const c=acharCliente(t)||cli(padrao)||D.clientes[0];
   const prods=[...new Set([...hibridosConhecidos(),...D.opps.map(o=>o.p)])].sort((a,b)=>b.length-a.length);
   const pr=prods.find(x=>new RegExp('(^|[^\\w])'+x.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\w])').test(t))||'';
   const safra=/safrinha/.test(t)?'Safrinha 2027':/ver[aã]o|safra/.test(t)?'Safra 26/27':'';
@@ -907,7 +949,8 @@ VIEWS.registrar=()=>{
   if(r.fase!=='revisar'){
     return head+`<div class="card" style="max-width:680px;display:grid;gap:12px"><div class="filters"><div class="seg">${['Visita','Reunião','Ligação','Dia de campo'].map(t=>`<button type="button" data-rtipo="${t}" aria-pressed="${r.tipo===t}">${t}</button>`).join('')}</div><select class="sel" id="r-cli" aria-label="Cliente">${cliOpts(r.c)}</select></div>
      <textarea class="inp" id="r-txt" style="min-height:150px;font-size:15px" placeholder="Ex.: Visitei a Alfa de Águas de Chapecó, conversei com a Jéssica. Eles querem 40 sacos de 242 na safrinha. Preciso levar o banner na semana que vem.">${esc(r.txt||'')}</textarea>
-     <div class="small muted">${ic('mic').replace('<svg','<svg width="14" height="14" style="vertical-align:-2px"')} No celular, toque no microfone do teclado para ditar em vez de digitar.</div>
+     <div class="small muted">${ic('mic').replace('<svg','<svg width="14" height="14" style="vertical-align:-2px"')} Toque em "Falar" ou use o microfone do teclado do celular para ditar.</div>
+     <button type="button" class="btn sec" data-ditar="r-txt" style="justify-self:start">${ic('mic')}Falar</button>
      <button type="button" class="btn wide" id="organizar">${ic('spark')}Organizar e conferir</button></div>`;
   }
   const c=cli(r.c),o=r.org||{};
@@ -1107,7 +1150,7 @@ function sheet(title,body){
   $('#sheet').innerHTML=`<div class="sheet-bg" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${ic('x')}</button></div>${body}</div></div>`;
   const f=$('#sheet input:not([type=checkbox]),#sheet select,#sheet textarea');if(f&&matchMedia('(min-width:900px)').matches)f.focus();
 }
-function closeSheet(){$('#sheet').innerHTML=''}
+function closeSheet(){if(S.ouvindo){try{S.ouvindo.abort()}catch(_){}S.ouvindo=null}$('#sheet').innerHTML=''}
 const cliOpts=sel=>D.clientes.map(c=>`<option value="${c.id}" ${sel===c.id?'selected':''}>${esc(c.nome)}</option>`).join('');
 const SHEETS={
  novo:()=>sheet('O que você quer registrar?',`<div class="menu-g four"><button type="button" class="main" data-go="registrar">${ic('mic')}Registrar visita</button><button type="button" data-sheet="cliente">${ic('users')}Cliente</button><button type="button" data-sheet="opp">${ic('funnel')}Oportunidade</button><button type="button" data-sheet="evento">${ic('cal')}Compromisso</button><button type="button" data-sheet="tarefa">${ic('task')}Tarefa</button><button type="button" data-sheet="campoav">${ic('field')}Campo</button><button type="button" data-sheet="novaloja" data-pre="${S.route==='carteira'&&loja(S.lojaSel)?loja(S.lojaSel).canal:''}">${ic('store')}Loja</button><button type="button" data-sheet="novaloja" data-pre="novo">${ic('coop')}Cooperativa ou revenda</button><button type="button" data-go="relatorios">${ic('doc')}Relatório</button></div>`),
@@ -1131,7 +1174,11 @@ const SHEETS={
   <div class="alert" id="ed-conf" hidden style="flex-direction:column;align-items:stretch"><b>Excluir ${esc(c.nome)}?</b><span>Apaga a ficha, as visitas, as oportunidades e os compromissos ${isL?'desta loja':'deste cliente'}${nl?` e as ${nl} lojas dele`:''}. Não dá para desfazer.</span><div class="sp" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn danger" id="ed-del-ok">Sim, excluir</button><button type="button" class="btn sec" id="ed-del-no">Cancelar</button></div></div></form>`)},
  contato:()=>sheet('Adicionar contato',`<form class="form" id="form-ct"><div class="f"><label for="ct-n">Nome</label><input class="inp" id="ct-n" required></div><div class="two"><div class="f"><label for="ct-f">Função</label><select class="inp" id="ct-f"><option>Agrônomo</option><option>Técnico</option><option>Gerente</option><option>Balconista</option><option>Vendedor</option><option>Produtor</option><option>Outro</option></select></div><div class="f"><label for="ct-t">Telefone</label><input class="inp" id="ct-t" inputmode="tel"></div></div><div class="two"><div class="f"><label for="ct-e">E-mail</label><input class="inp" id="ct-e" type="email"></div><div class="f"><label for="ct-a">Aniversário</label><input class="inp" id="ct-a" placeholder="dd/mm"></div></div><button class="btn wide" type="submit">Salvar contato</button></form>`),
  opp:(pre)=>sheet('Nova oportunidade',`<form class="form" id="form-opp"><div class="f"><label for="op-c">Cliente</label><select class="inp" id="op-c">${cliOpts(pre)}</select></div><div class="two"><div class="f"><label for="op-p">Produto ou híbrido</label><input class="inp" id="op-p" list="prods" value="DKB358PRO4"><datalist id="prods"><option value="DKB358PRO4"><option value="TL 240 PRO"><option value="TL 310 VIP"></datalist></div><div class="f"><label for="op-s">Safra</label><select class="inp" id="op-s"><option>Safrinha 2027</option><option>Verão 26/27</option><option>Verão 27/28</option></select></div></div><div class="two"><div class="f"><label for="op-v">Volume (sacos)</label><input class="inp" id="op-v" type="number" min="1" value="300"></div><div class="f"><label for="op-a">Área (ha)</label><input class="inp" id="op-a" type="number" min="1" value="290"></div></div><div class="two"><div class="f"><label for="op-e">Etapa</label><select class="inp" id="op-e"><option>Prospecção</option><option>Apresentação</option><option>Negociação</option></select></div><div class="f"><label for="op-d">Previsão de fechamento</label><input class="inp" id="op-d" type="date" value="${iso(add(30))}"></div></div><button class="btn wide" type="submit">Criar oportunidade</button></form>`),
- evento:(pre)=>sheet('Agendar compromisso',`<form class="form" id="form-ev"><div class="f"><label for="ev-t">Tipo</label><div class="seg" id="ev-t">${['Visita','Reunião','Ligação','Campo'].map((x,i)=>`<button type="button" data-evt="${x}" aria-pressed="${i===0}">${x}</button>`).join('')}</div></div><div class="f"><label for="ev-c">Cliente</label><select class="inp" id="ev-c">${cliOpts(pre)}</select></div><div class="two"><div class="f"><label for="ev-d">Data</label><input class="inp" id="ev-d" type="date" value="${iso(add(1))}"></div><div class="f"><label for="ev-h">Horário</label><input class="inp" id="ev-h" type="time" value="09:00"></div></div><div class="f"><label for="ev-s">Assunto</label><input class="inp" id="ev-s" placeholder="Ex.: apresentar resultados de ensaio"></div><label class="opt"><input type="checkbox" id="ev-l" checked> Lembrar 1 hora antes</label><button class="btn wide" type="submit">Agendar</button></form>`),
+ evento:(pre)=>sheet('Agendar compromisso',`<form class="form" id="form-ev">
+  <div class="f voz"><label for="ev-voz">Fale ou escreva o compromisso</label><textarea class="inp" id="ev-voz" style="min-height:64px" placeholder="Ex.: Reunião com a Alfa amanhã às 14h sobre os ensaios"></textarea>
+   <div class="sp" style="margin-top:6px;justify-content:flex-start;gap:8px"><button type="button" class="btn sec sm" data-ditar="ev-voz">${ic('mic')}Falar</button><button type="button" class="btn sec sm" id="ev-fill">${ic('spark')}Preencher os campos</button></div></div>
+  <div class="f"><label for="ev-t">Tipo</label><div class="seg" id="ev-t" style="flex-wrap:wrap">${['Visita','Reunião','Ligação','Campo','Compromisso'].map((x,i)=>`<button type="button" data-evt="${x}" aria-pressed="${pre?i===0:x==='Compromisso'}">${x}</button>`).join('')}</div></div>
+  <div class="f"><label for="ev-c">Cliente (opcional)</label><select class="inp" id="ev-c"><option value="">Sem cliente</option>${cliOpts(pre)}</select></div><div class="two"><div class="f"><label for="ev-d">Data</label><input class="inp" id="ev-d" type="date" value="${iso(add(1))}"></div><div class="f"><label for="ev-h">Horário</label><input class="inp" id="ev-h" type="time" value="09:00"></div></div><div class="f"><label for="ev-s">Assunto</label><input class="inp" id="ev-s" placeholder="Ex.: apresentar resultados de ensaio"></div><label class="opt"><input type="checkbox" id="ev-l" checked> Lembrar 1 hora antes</label><button class="btn wide" type="submit">Agendar</button></form>`),
  tarefa:(pre)=>sheet('Nova tarefa',`<form class="form" id="form-tf"><div class="f"><label for="tf-t">O que fazer</label><input class="inp" id="tf-t" required placeholder="Ex.: enviar catálogo de híbridos"></div><div class="two"><div class="f"><label for="tf-c">Cliente</label><select class="inp" id="tf-c"><option value="">Nenhum</option>${cliOpts(pre)}</select></div><div class="f"><label for="tf-d">Prazo</label><input class="inp" id="tf-d" type="date" value="${iso(add(2))}"></div></div><div class="f"><label>Prioridade</label><div class="seg" id="tf-p"><button type="button" data-prio="Baixa" aria-pressed="false">Baixa</button><button type="button" data-prio="Média" aria-pressed="true">Média</button><button type="button" data-prio="Alta" aria-pressed="false">Alta</button></div></div><button class="btn wide" type="submit">Criar tarefa</button></form>`),
  campoav:()=>sheet('Registrar no campo',`<form class="form" id="form-ca"><div class="f"><label for="ca-c">Campo</label><select class="inp" id="ca-c">${D.campos.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}<option value="novo">+ Novo campo demonstrativo</option></select></div><div class="two"><div class="f"><label for="ca-t">Tipo</label><select class="inp" id="ca-t"><option>Avaliação de estande</option><option>Sanidade</option><option>Colheita e produtividade</option><option>Visita com produtores</option></select></div><div class="f"><label for="ca-d">Data</label><input class="inp" id="ca-d" type="date" value="${iso(HOJE)}"></div></div><div class="f"><label for="ca-o">Observações</label><textarea class="inp" id="ca-o" placeholder="O que você viu no campo"></textarea></div><div class="attach"><label>${ic('cam')}Fotos<input type="file" accept="image/*" multiple data-anexo></label></div><button class="btn wide" type="submit">Salvar avaliação</button></form>`),
  novocampo:()=>sheet('Novo campo demonstrativo',`<form class="form" id="form-nc"><div class="f"><label for="cp-n">Nome do campo</label><input class="inp" id="cp-n" required placeholder="Ex.: Vitrine Linha São Pedro"></div><div class="two"><div class="f"><label for="cp-c">Cliente ou canal</label><select class="inp" id="cp-c"><option value="">—</option>${cliOpts()}</select></div><div class="f"><label for="cp-p">Produtor da área</label><input class="inp" id="cp-p"></div></div><div class="two"><div class="f"><label for="cp-ci">Cidade</label><input class="inp" id="cp-ci" placeholder="Cidade/UF"></div><div class="f"><label for="cp-a">Área</label><input class="inp" id="cp-a" placeholder="Ex.: 3 ha"></div></div><div class="two"><div class="f"><label for="cp-d">Plantio</label><input class="inp" id="cp-d" type="date" value="${iso(HOJE)}"></div><div class="f"><label for="cp-s">Situação</label><select class="inp" id="cp-s"><option>Planejado</option><option>Em desenvolvimento</option><option>Colhido</option></select></div></div><div class="f"><label for="cp-h">Híbridos (separe por vírgula)</label><input class="inp" id="cp-h" placeholder="Ex.: 235, 242, 3016"></div><button class="btn wide" type="submit">Criar campo</button></form>`),
@@ -1257,6 +1304,8 @@ document.addEventListener('click',e=>{
   if(b.id==='ed-del'){$('#ed-conf').hidden=false;b.hidden=true;return}
   if(b.id==='ed-del-no'){$('#ed-conf').hidden=true;$('#ed-del').hidden=false;return}
   if(b.id==='ed-del-ok'){const c=cli($('#ed-id').value);const nome=c.nome,wasL=c.tipo==='Loja';excluirCliente(c.id);closeSheet();toast(nome+' excluído');S.lojaSel=null;go(wasL?'carteira':'clientes');route();return}
+  if(d.ditar){ditar($('#'+d.ditar),b);return}
+  if(b.id==='ev-fill'){preencherEvento();return}
   if(b.id==='nl-add'){$('#nl-c').value='novo';$('#nl-novo').hidden=false;b.hidden=true;$('#nl-cn').focus();return}
   if(b.id==='regravar'){S.rec.fase='pronto';route();return}
   if(b.id==='salvar'){salvarVoz();return}
@@ -1304,7 +1353,8 @@ document.addEventListener('submit',e=>{
   if(f.id==='form-ct'){const c=cli(S.arg);if(c){const a=v('ct-a').split('/');c.contatos.push({n:v('ct-n'),f:v('ct-f'),t:v('ct-t')||'—',e:v('ct-e'),aniv:a.length===2?a[1].padStart(2,'0')+'-'+a[0].padStart(2,'0'):''});S.tabFicha='ct'}closeSheet();toast('Contato adicionado');route();return}
   if(f.id==='form-opp'&&!cli(v('op-c'))){toast('Cadastre um cliente primeiro');return}
   if(f.id==='form-opp'){D.opps.push({id:Date.now(),c:v('op-c'),p:v('op-p'),safra:v('op-s'),sc:+v('op-v')||0,ha:+v('op-a')||0,etapa:v('op-e'),prev:v('op-d')});registrarOffline();closeSheet();toast('Oportunidade criada');go('oportunidades');return}
-  if(f.id==='form-ev'){const tipo=($('#ev-t [aria-pressed="true"]')||{}).dataset.evt||'Visita';const c=cli(v('ev-c'));if(!c){toast('Cadastre um cliente primeiro');return}D.eventos.push({d:v('ev-d'),h:v('ev-h'),t:tipo+' · '+c.nome,c:c.id,s:v('ev-s')||c.cidade,k:tipo==='Campo'?'f':'v'});S.agDia=v('ev-d');registrarOffline();closeSheet();toast('Agendado');go('agenda');return}
+  if(f.id==='form-ev'){const tipo=($('#ev-t [aria-pressed="true"]')||{}).dataset.evt||'Compromisso';const c=cli(v('ev-c'));if(!v('ev-d')){toast('Escolha a data');return}
+    D.eventos.push(c?{d:v('ev-d'),h:v('ev-h'),t:tipo+' · '+c.nome,c:c.id,s:v('ev-s')||c.cidade,k:tipo==='Campo'?'f':'v'}:{d:v('ev-d'),h:v('ev-h'),t:(tipo==='Compromisso'?'':tipo+' · ')+(v('ev-s')||'Compromisso'),s:tipo==='Compromisso'?'':'',k:tipo==='Campo'?'f':'p'});S.agDia=v('ev-d');registrarOffline();closeSheet();toast('Agendado');go('agenda');return}
   if(f.id==='form-tf'){D.tarefas.push({id:Date.now(),t:v('tf-t'),c:v('tf-c'),prazo:v('tf-d'),prio:($('#tf-p [aria-pressed="true"]')||{}).dataset.prio||'Média',done:false});registrarOffline();closeSheet();toast('Tarefa criada');route();return}
   if(f.id==='form-nc'){const id='cp'+Date.now();D.campos.unshift({id,nome:v('cp-n'),c:v('cp-c'),produtor:v('cp-p')||'—',cidade:v('cp-ci')||'—',area:v('cp-a')||'—',plantio:v('cp-d')||iso(HOJE),status:v('cp-s'),fase:'',hib:v('cp-h').split(',').map(x=>x.trim()).filter(Boolean).map(n=>({n})),av:[]});closeSheet();toast('Campo criado');S.campoTab='campos';go('campo');route();return}
   if(f.id==='form-nd'){D.diasCampo.push({id:'dc'+Date.now(),nome:v('dc-n'),c:v('dc-c'),data:v('dc-d'),local:v('dc-l')||'—',convidados:+v('dc-cv')||0,conf:+v('dc-cf')||0,part:+v('dc-p')||0,leads:+v('dc-ld')||0,status:v('dc-s')});closeSheet();toast('Dia de campo salvo');S.campoTab='dias';go('campo');route();return}
