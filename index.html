@@ -723,6 +723,13 @@ function juntar(a,b){const out={};
   ['opps','tarefas','eventos','campos','diasCampo','metas'].forEach(k=>out[k]=uni(a[k],b[k],i=>i.id!=null?String(i.id):JSON.stringify(i)));
   ['concorrencia','relHist'].forEach(k=>out[k]=uni(a[k],b[k],i=>JSON.stringify(i)));
   out.share=uni(a.share,b.share,i=>i.r);out.exemplo=false;return out}
+function nvAutoConectar(){if(NV.cfg)return;let forcar=false,desligada=false;try{forcar=localStorage.getItem('talhao-auto-nuvem')==='1';desligada=localStorage.getItem('talhao-nuvem-desligada')==='1'}catch(e){}
+  if(desligada||(!/github\.io$/.test(location.hostname)&&!forcar))return;
+  NV.cfg={url:NV_PADRAO.url,key:NV_PADRAO.key,cod:nvGerarCodigo(),base:null,sujo:false};nvGuardarCfg()}
+const nvLinkConexao=()=>location.origin+location.pathname+'#nuvem-'+NV.cfg.cod;
+function nvConectarCodigo(cod){if(!cod||cod.length<20)return false;if(NV.cfg&&NV.cfg.cod===cod)return true;
+  if(D.clientes.length||D.eventos.length)guardarCopiaLocal('antes de conectar a outra nuvem');
+  NV.cfg={url:(NV.cfg&&NV.cfg.url)||NV_PADRAO.url,key:(NV.cfg&&NV.cfg.key)||NV_PADRAO.key,cod,base:null,sujo:false};nvGuardarCfg();try{localStorage.removeItem('talhao-nuvem-desligada')}catch(e){}return true}
 function nvGerarCodigo(){const a=new Uint8Array(18);crypto.getRandomValues(a);return [...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,28)}
 function nvCodigoConexao(){return 'TALHAO1:'+btoa(unescape(encodeURIComponent(JSON.stringify({u:NV.cfg.url,k:NV.cfg.key,c:NV.cfg.cod}))))}
 function nvLerConexao(t){try{const m=/TALHAO1:([A-Za-z0-9+/=]+)/.exec(t);if(!m)return null;const o=JSON.parse(decodeURIComponent(escape(atob(m[1]))));return o.u&&o.k&&o.c?o:null}catch(e){return null}}
@@ -769,6 +776,7 @@ function route(){
   atualizarUlt();salvar();perfilUi();syncUi();nvUi();
   const h=decodeURIComponent(location.hash.slice(1))||'inicio';
   let v=h,arg=null;
+  if(h.startsWith('nuvem-')){const ok=nvConectarCodigo(h.slice(6));history.replaceState(null,'',location.pathname+'#inicio');if(ok){toast('Este aparelho foi ligado à sua nuvem. Buscando seus dados…');setTimeout(()=>nvSincronizar(true),50)}else toast('Esse link de conexão está incompleto');route();return}
   if(h.startsWith('cliente-')){v='ficha';arg=h.slice(8);if(loja(arg))v='carteira'}
   if(h.startsWith('loja-')){v='carteira';arg=h.slice(5)}
   if(!VIEWS[v])v='inicio';
@@ -831,6 +839,7 @@ VIEWS.inicio=()=>{
   const col2=[on.atencao&&atencao,on.funil&&funil,on.aniv&&aniv].filter(Boolean).join('');
   return `<div class="vh"><div><p>${DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1)}, ${d.getDate()} de ${MESES[d.getMonth()]}</p><h1>${saud()}${primeiroNome()?', '+esc(primeiroNome()):''}</h1></div>
    <div class="acts"><button type="button" class="btn sec sm" data-sheet="personalizar">${ic('gear')}Personalizar</button></div></div>
+   ${NV.cfg&&!(()=>{try{return localStorage.getItem('talhao-aviso-nuvem')}catch(e){return 1}})()?`<div class="alert ai">${ic('check')}<div><b>Seus dados estão sendo guardados na nuvem</b><span>Tudo o que você cadastrar vai para a nuvem sozinho. Para usar também no outro aparelho: Meus dados → "Copiar link para o outro aparelho" e abra o link lá.</span><div style="margin-top:6px"><button type="button" class="btn sec sm" id="aviso-nuvem-ok">Entendi</button></div></div></div>`:''}
    ${D.clientes.length?'':`<div class="alert ai">${ic('spark')}<div><b>Comece cadastrando seus clientes</b><span>Cadastre as cooperativas e revendas com as lojas delas e depois os produtores. Use o botão "Cadastrar cliente" logo abaixo ou "+ Novo" no topo.</span></div></div>`}
    ${on.kpis?kpis:''}${on.atalhos?atalhos:''}
    <div class="grid g-dash"><div class="grid" style="align-content:start">${col1}</div><div class="grid" style="align-content:start">${col2}</div></div>`;
@@ -1436,7 +1445,8 @@ const SHEETS={
   <div class="form"><div class="two"><div class="f"><label for="pf-n">Seu nome</label><input class="inp" id="pf-n" value="${esc(PERFIL.nome)}" placeholder="Ex.: Andressa Sampaio"></div><div class="f"><label for="pf-c">Cargo e região</label><input class="inp" id="pf-c" value="${esc(PERFIL.cargo)}" placeholder="Ex.: RTV · Oeste SC"></div></div><button type="button" class="btn sec" id="pf-save">Salvar perfil</button></div>
   <div class="ch" style="margin:6px 0 0">Guardar na nuvem</div>
   ${NV.cfg?`<div class="alert ai" style="align-items:center">${ic('check')}<div><b class="nv-t">${esc(NV.msg)}</b><span>Os dados vão para a nuvem sozinhos a cada mudança. No outro aparelho, use o código de conexão abaixo.</span></div></div>
-   <div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"><button type="button" class="btn sec" id="nv-agora">Sincronizar agora</button><button type="button" class="btn sec" id="nv-copiar">Copiar código de conexão</button></div>
+   <div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"><button type="button" class="btn sec" id="nv-agora">Sincronizar agora</button><button type="button" class="btn sec" id="nv-link">Copiar link para o outro aparelho</button></div>
+   <button type="button" class="link small" id="nv-copiar" style="justify-self:start">ou copiar o código de conexão</button>
    <textarea class="inp" id="nv-cod-txt" readonly hidden style="min-height:70px"></textarea>
    <div class="small muted">O código de conexão funciona como uma senha: quem tiver ele vê os seus dados. Guarde só para você.</div>
    <button type="button" class="btn ghost" id="nv-sair" style="justify-self:start">Desconectar este aparelho da nuvem</button>`
@@ -1544,10 +1554,12 @@ document.addEventListener('click',e=>{
     if(!cx&&$('#nv-cola').value.trim()){toast('Não reconheci esse código de conexão. Cole o texto inteiro, começando com TALHAO1:');return}
     if(!/^https:\/\/.+/.test(cfg.url)||cfg.key.length<20){toast('Confira o endereço do projeto e a chave pública');return}
     if(cfg.cod.length<20){toast('O código secreto precisa de pelo menos 20 letras e números. Toque em "Gerar".');return}
-    NV.cfg={...cfg,base:null,sujo:false};nvGuardarCfg();closeSheet();toast('Conectando à nuvem…');nvSincronizar(true);return}
+    NV.cfg={...cfg,base:null,sujo:false};nvGuardarCfg();try{localStorage.removeItem('talhao-nuvem-desligada')}catch(_){}closeSheet();toast('Conectando à nuvem…');nvSincronizar(true);return}
   if(b.id==='nv-agora'){closeSheet();nvSincronizar(true);return}
+  if(b.id==='aviso-nuvem-ok'){try{localStorage.setItem('talhao-aviso-nuvem','1')}catch(_){}route();return}
+  if(b.id==='nv-link'){const txt=nvLinkConexao(),ta=$('#nv-cod-txt');ta.value=txt;ta.hidden=false;try{navigator.clipboard.writeText(txt).then(()=>toast('Link copiado. Mande para você mesma e abra no outro aparelho.'),()=>{ta.focus();ta.select();toast('Selecionei o link: copie e abra no outro aparelho')})}catch(_){ta.focus();ta.select()}return}
   if(b.id==='nv-copiar'){const txt=nvCodigoConexao(),ta=$('#nv-cod-txt');ta.value=txt;ta.hidden=false;try{navigator.clipboard.writeText(txt).then(()=>toast('Código copiado. Cole em "Meus dados" no outro aparelho.'),()=>{ta.focus();ta.select();toast('Selecionei o código: copie e cole no outro aparelho')})}catch(_){ta.focus();ta.select()}return}
-  if(b.id==='nv-sair'){NV.cfg=null;nvGuardarCfg();clearTimeout(NV.t);nvStatus('off','Nuvem: não configurada');closeSheet();toast('Este aparelho saiu da nuvem. Os dados continuam aqui e na nuvem.');return}
+  if(b.id==='nv-sair'){try{localStorage.setItem('talhao-nuvem-desligada','1')}catch(_){}NV.cfg=null;nvGuardarCfg();clearTimeout(NV.t);nvStatus('off','Nuvem: não configurada');closeSheet();toast('Este aparelho saiu da nuvem. Os dados continuam aqui e na nuvem.');return}
   if(b.id==='nv-usar-nuvem'){const r=NV.conflito;closeSheet();nvAplicarRemoto(r);toast('Ficou com os dados da nuvem. Uma cópia do aparelho foi guardada.');return}
   if(b.id==='nv-usar-local'){NV.conflito=null;NV.cfg.sujo=true;nvGuardarCfg();closeSheet();nvEnviar();toast('Os dados deste aparelho foram para a nuvem');return}
   if(b.id==='nv-juntar'){const r=NV.conflito;guardarCopiaLocal('antes de juntar com a nuvem');const j=juntar(pacote(),r.dados);aplicar(j,false);NV.conflito=null;NV.cfg.base=r.atualizado;NV.cfg.sujo=true;nvGuardarCfg();ULTIMO=null;closeSheet();route();nvEnviar();toast('Dados juntados');return}
@@ -1706,6 +1718,7 @@ document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-tip
 
 addEventListener('scroll',()=>{tip.hidden=true},{passive:true});
 addEventListener('scroll',()=>$('#top').classList.toggle('scrolled',scrollY>4),{passive:true});
+nvAutoConectar();
 addEventListener('beforeunload',salvar);
 addEventListener('online',()=>{if(NV.cfg)nvSincronizar()});
 addEventListener('offline',()=>{if(NV.cfg)nvStatus('pendente','Sem internet · salvo no aparelho')});
