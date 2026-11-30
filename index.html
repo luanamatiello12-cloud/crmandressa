@@ -338,6 +338,11 @@ textarea.inp{resize:vertical;min-height:80px}
 @media (prefers-reduced-motion: reduce){.toast{transition:none}}
 
 .stack,.chat,.list,.hbars,.tl,.opts,.form,.paper,.sheet,.col{grid-template-columns:minmax(0,1fr)}
+.voz-btn{background:var(--leaf);border-color:var(--leaf);color:var(--bg)}
+.voz-btn:hover{filter:brightness(1.08)}
+.voz-acao{border:1.5px solid var(--leaf);border-radius:14px;padding:14px;background:var(--surface);display:grid;gap:10px}
+.voz-acao h3{font-family:var(--f-body);font-size:15px;display:flex;align-items:center;gap:8px}
+.voz-acao h3 svg{width:18px;height:18px;color:var(--leaf)}
 .btn.ouvindo{background:var(--risk);color:var(--bg);border-color:var(--risk)}
 @media print{.side,.top,.bnav,#toast,#sheet,#tip,.vh,.exp,.rep-l>.grid:first-child{display:none!important}.app{display:block}.main{padding:0!important}.rep-l{display:block}.paper{box-shadow:none;border:0;padding:0}body{background:#fff}}
 .bnav{display:none}
@@ -425,6 +430,7 @@ textarea.inp{resize:vertical;min-height:80px}
         <div class="results" id="results" hidden></div>
       </div>
       <div class="top-acts">
+        <button type="button" class="icon-btn voz-btn" data-voz="1" aria-label="Falar um comando" title="Falar: anotar, agendar, criar tarefa…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button type="button" class="icon-btn" data-act="sync" aria-label="Sincronização" id="sync-m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></button>
         <button type="button" class="btn rg" data-sheet="novo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Novo</button>
       </div>
@@ -615,6 +621,10 @@ const LOJAS0=[
 D.opps.push({id:14,c:'a2',p:'DKB358PRO4',safra:'Safrinha 2027',sc:400,ha:380,etapa:'Negociação',prev:'2026-12-10'});
 D.tarefas.push({id:8,t:'Levar banner para a loja',c:'a2',prazo:iso(add(2)),prio:'Média',done:false});
 D.eventos.push({d:iso(add(3)),h:'10:00',t:'Visita · Alfa · Guatambu',c:'a3',s:'Retomar contato com o Edson',k:'v'});
+D.eventos.forEach((e,i)=>{e.id='ev'+i;if(e.d<iso(HOJE))e.st='ok'});
+{const sx=D.eventos.find(e=>e.t==='Reunião de equipe regional'&&e.d>iso(HOJE));if(sx)sx.st='canc'}
+const SEG0=(()=>{const d=new Date(HOJE);d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)})();
+D.metas=[{id:'m1',sem:SEG0,tipo:'visitas',alvo:12},{id:'m2',sem:SEG0,tipo:'eib',alvo:4},{id:'m3',sem:SEG0,tipo:'reunioes',alvo:2},{id:'m4',sem:SEG0,tipo:'livre',t:'Enviar o relatório do mês ao gerente',alvo:1,feito:0},{id:'m5',sem:SEG0,tipo:'livre',t:'Treinamento de balcão na Bom Jesus de Xaxim',alvo:1,feito:0,st:'canc'}];
 const prod=(id,nome,cidade,ha,lojas,ult,pot,st,tel,tl)=>({id,nome,tipo:'Produtor',cidade,regiao:/PR$/.test(cidade)?'Sudoeste PR':'Oeste SC',segmento:'Produtor',potencial:pot,status:st,ult,area:ha+' ha · milho e soja',lojas,
   contatos:[{n:nome,f:'Produtor',t:tel,e:'',aniv:''}],props:[{n:'Propriedade '+nome.split(' ').slice(-1)[0],a:ha+' ha',c:cidade}],tl});
 D.clientes.push(
@@ -663,7 +673,7 @@ const catTag=c=>{const k=catDe(c);return k==='EIB'?`<span class="tag y" title="C
 const motivoAtencao=c=>catDe(c)==='EIB'?'Cliente EIB: o ideal é visitar a cada 15 dias.':c.tipo==='Loja'?`Loja da ${esc(cli(c.canal).nome)} · ${daLoja(c.id).length} cliente${daLoja(c.id).length===1?'':'s'} compra${daLoja(c.id).length===1?'':'m'} aqui.`:c.id==='cv'?'Maior revenda da região sem conversa sobre a safrinha.':c.id==='jb'?'Área de teste em aberto.':c.status==='potencial'?'Cliente potencial ainda sem proposta.':'Sem contato recente.';
 /* ================= Dados salvos neste aparelho ================= */
 const CHAVE='talhao-dados-v1';
-const PARTES=['clientes','opps','tarefas','eventos','campos','diasCampo','concorrencia','relHist','share'];
+const PARTES=['clientes','opps','tarefas','eventos','campos','diasCampo','concorrencia','relHist','share','metas'];
 D.share=SHARE.map(x=>({...x}));
 const EXEMPLO=JSON.parse(JSON.stringify(PARTES.reduce((o,k)=>(o[k]=D[k],o),{})));
 function atualizarUlt(){D.clientes.forEach(c=>{const ds=c.tl.filter(e=>e.k!=='Cadastro').map(e=>e.d).sort();c.ult=ds.length?Math.max(0,-diff(fromIso(ds[ds.length-1]))):null})}
@@ -698,18 +708,19 @@ if(!S.dash)S.dash=Object.fromEntries(DASH_CARDS.map(([k])=>[k,true]));
 /* ================= Navegação ================= */
 const NAV=[
  ['inicio','Início','home'],['clientes','Clientes','users'],['carteira','Carteira por loja','store'],['visitas','Visitas','visit'],['oportunidades','Oportunidades','funnel'],
- ['campo','Campo','field'],['agenda','Agenda','cal'],['inteligencia','Resultados','chart'],['assistente','Assistente','spark'],['relatorios','Relatórios','doc']];
+ ['campo','Campo','field'],['agenda','Agenda','cal'],['semana','Minha semana','task'],['inteligencia','Resultados','chart'],['assistente','Assistente','spark'],['relatorios','Relatórios','doc']];
 function navHtml(cur){
   return NAV.map(([k,l,i],n)=>(k==='inteligencia'?'<div class="grp">Análise</div>':'')+`<a href="#${k}" ${cur===k?'aria-current="page"':''}>${ic(i)}${l}</a>`).join('');
 }
 function bnavHtml(cur){
   const it=(k,l,i)=>`<a href="#${k}" ${cur===k?'aria-current="page"':''}>${ic(i)}${l}</a>`;
-  const inMore=['carteira','oportunidades','campo','inteligencia','assistente','relatorios','visitas'].includes(cur);
+  const inMore=['semana','carteira','oportunidades','campo','inteligencia','assistente','relatorios','visitas'].includes(cur);
   return it('inicio','Início','home')+it('clientes','Clientes','users')+
    `<button type="button" class="fab" data-sheet="novo" aria-label="Registrar"><i>${ic('plus',2.4)}</i></button>`+
    it('agenda','Agenda','cal')+`<button type="button" data-sheet="mais" ${inMore?'aria-current="page"':''}>${ic('more')}Mais</button>`;
 }
 function route(){
+  D.eventos.forEach((e,i)=>{if(!e.id)e.id='ev'+Date.now().toString(36)+i});if(!D.metas)D.metas=[];
   atualizarUlt();salvar();perfilUi();syncUi();
   const h=decodeURIComponent(location.hash.slice(1))||'inicio';
   let v=h,arg=null;
@@ -779,9 +790,12 @@ VIEWS.inicio=()=>{
    ${on.kpis?kpis:''}${on.atalhos?atalhos:''}
    <div class="grid g-dash"><div class="grid" style="align-content:start">${col1}</div><div class="grid" style="align-content:start">${col2}</div></div>`;
 };
-function evtHtml(e){if(e.k==='p')return `<div class="evt" style="border-left-color:var(--line-2)"><span class="t">${e.h}</span><div class="m"><b>${esc(e.t)}</b><small>${esc(e.s||'')}</small></div><span class="tag">Compromisso</span></div>`;
+const ST={ok:['Concluído','g'],pend:['Pendente','y'],canc:['Cancelado','']};
+const stDe=e=>e.st||'pend';
+const stTag=e=>{const k=stDe(e);if(k==='pend'&&e.d>=iso(HOJE))return '';return `<span class="tag ${ST[k][1]}" style="${k==='canc'?'text-decoration:line-through':''}">${k==='pend'?'Pendente':ST[k][0]}</span>`};
+function evtHtml(e){const cs=stDe(e)==='canc'?'opacity:.55;':'';if(e.k==='p')return `<div class="evt" style="border-left-color:var(--line-2);${cs}"><span class="t">${e.h}</span><div class="m"><b style="${stDe(e)==='canc'?'text-decoration:line-through':''}">${esc(e.t)}</b><small>${esc(e.s||'')}</small></div><span class="tag">Compromisso</span>${stTag(e)}</div>`;
   const k=e.k==='x'?'x':e.k==='f'?'f':'';
-  return `<button type="button" class="evt ${k}" ${e.c?(e.campo?`data-campo="${e.campo}"`:`data-cli="${e.c}"`):''}><span class="t">${e.h}</span><div class="m"><b>${esc(e.t)}</b><small>${esc(e.s||'')}</small></div>${e.k==='x'?'<span class="tag b">Google</span>':e.k==='f'?'<span class="tag y">Campo</span>':''}</button>`;
+  return `<button type="button" class="evt ${k}" style="${cs}" ${e.c?(e.campo?`data-campo="${e.campo}"`:`data-cli="${e.c}"`):''}><span class="t">${e.h}</span><div class="m"><b style="${stDe(e)==='canc'?'text-decoration:line-through':''}">${esc(e.t)}</b><small>${esc(e.s||'')}</small></div>${e.k==='x'?'<span class="tag b">Google</span>':e.k==='f'?'<span class="tag y">Campo</span>':''}${stTag(e)}</button>`;
 }
 function tarefasHtml(list){
   if(!list.length)return '<div class="empty-s">Nada por aqui.</div>';
@@ -853,7 +867,7 @@ function fichaHtml(c){
   const tabs=isL?tab('tl','Visitas e registros',tli.length)+tab('ct','Contatos da loja',c.contatos.length)+tab('cl','Clientes da loja',doL.length)+tab('op','Oportunidades',ops.length)
    :tab('tl','Linha do tempo',tli.length)+(isP?tab('sf','Safras',(c.safras||[]).length):'')+tab('ct','Contatos',c.contatos.length)+tab('pr',c.tipo==='Produtor'?'Propriedades':'Lojas e unidades',minhas.length||c.props.length)+tab('op','Oportunidades',ops.length)+tab('cp','Campo');
   return `<div class="card"><div class="fhead">${avHtml(c,'lg')}<div class="m">${head}</div></div>
-   <div class="qa"><button type="button" class="btn sec" data-sheet="editar" data-pre="${id}">${ic('pen')}Editar</button><button type="button" class="btn" data-go="registrar" data-pre="${id}">${ic('mic')}Registrar visita</button><button type="button" class="btn sec" data-sheet="evento" data-pre="${id}">${ic('cal')}Agendar</button><button type="button" class="btn sec" data-sheet="opp" data-pre="${id}">${ic('funnel')}Oportunidade</button><button type="button" class="btn sec" data-copy="${esc(c.contatos[0].t)}">${ic('phone')}${esc(c.contatos[0].t)}</button>${isL?`<button type="button" class="btn sec" data-sheet="cliente" data-pre="${id}">${ic('plus',2.4)}Cadastrar cliente nesta loja</button><button type="button" class="btn sec" data-sheet="vinculaloja" data-pre="${id}">${ic('users')}Vincular cliente</button><button type="button" class="btn sec" data-sheet="vinculavarios" data-pre="${id}">${ic('task')}Vincular vários</button>`:''}</div>
+   <div class="qa"><button type="button" class="btn sec" data-voz="1" data-pre="${id}">${ic('mic')}Falar</button><button type="button" class="btn sec" data-sheet="editar" data-pre="${id}">${ic('pen')}Editar</button><button type="button" class="btn" data-go="registrar" data-pre="${id}">${ic('mic')}Registrar visita</button><button type="button" class="btn sec" data-sheet="evento" data-pre="${id}">${ic('cal')}Agendar</button><button type="button" class="btn sec" data-sheet="opp" data-pre="${id}">${ic('funnel')}Oportunidade</button><button type="button" class="btn sec" data-copy="${esc(c.contatos[0].t)}">${ic('phone')}${esc(c.contatos[0].t)}</button>${isL?`<button type="button" class="btn sec" data-sheet="cliente" data-pre="${id}">${ic('plus',2.4)}Cadastrar cliente nesta loja</button><button type="button" class="btn sec" data-sheet="vinculaloja" data-pre="${id}">${ic('users')}Vincular cliente</button><button type="button" class="btn sec" data-sheet="vinculavarios" data-pre="${id}">${ic('task')}Vincular vários</button>`:''}</div>
    <div class="facts">${facts}</div></div>
   <div class="card"><div class="tabs" role="tablist">${tabs}</div><div style="padding-top:14px">${body}</div></div>`;
 }
@@ -889,6 +903,7 @@ const AUDIO='Visitei a Cooperativa Alfa. Conversei com o gerente comercial. Temo
 const GENERICAS=['campo','cooperativa','coop','revenda','agropecuária','agropecuaria','loja','fazenda','sítio','sitio','agro','insumos'];
 function acharCliente(t){let melhor=null,pts=0;
   D.clientes.forEach(c=>{const n=c.nome.toLowerCase().replace('·',' ');let p=t.includes(n)?100:0;n.split(/\s+/).filter(w=>w.length>=4&&!GENERICAS.includes(w)).forEach(w=>{if(t.includes(w))p+=w.length});if(c.tipo==='Loja'&&p&&!t.includes(c.unidade.toLowerCase()))p=0;if(p>pts){pts=p;melhor=c}});
+  if(!melhor){const pal=w=>new RegExp('(^|[^a-zà-ÿ])'+w+'($|[^a-zà-ÿ])').test(t);const cs=D.clientes.filter(c=>c.contatos.some(p=>{const f=(p.n||'').toLowerCase().split(' ')[0];return f.length>=4&&pal(f)}));if(cs.length===1)melhor=cs[0];else if(cs.length>1)melhor=cs.find(c=>c.tipo!=='Loja')||cs[0]}
   return melhor}
 function lerQuando(t){
   let d=null,h=null;
@@ -907,6 +922,70 @@ function googleLink(e){const c=cli(e.c),[y,m,d]=e.d.split('-'),[hh,mm]=(e.h||'09
   const f=x=>x.getFullYear()+String(x.getMonth()+1).padStart(2,'0')+String(x.getDate()).padStart(2,'0')+'T'+String(x.getHours()).padStart(2,'0')+String(x.getMinutes()).padStart(2,'0')+'00';
   const det=c?[c.nome,c.tipo==='Loja'?'Loja da '+cli(c.canal).nome:c.tipo,c.cidade,...c.contatos.slice(0,3).map(p=>p.n+' · '+p.f+(p.t&&p.t!=='—'?' · '+p.t:'')),e.s?'Assunto: '+e.s:''].filter(Boolean).join('\n'):(e.s||'');
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.t)+'&dates='+f(ini)+'/'+f(fim)+'&details='+encodeURIComponent(det+'\n\nCriado no Talhão')+(c&&c.cidade&&c.cidade!=='—'?'&location='+encodeURIComponent(c.cidade):'')}
+function limparQuando(txt){const W=x=>new RegExp('(?<![\\wÀ-ÿ])(?:'+x+')(?![\\wÀ-ÿ])','gi');
+  return [ 'depois de amanh[ãa]','amanh[ãa]','hoje','(?:na |no |nesta |neste |pr[óo]xima |pr[óo]ximo )?(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira)?(?: que vem)?','dia \\d{1,2}(?: de [a-zç]+)?','\\d{1,2}/\\d{1,2}','(?:[àa]s |a partir das )?\\d{1,2}\\s*(?:h|:|horas?)\\s*(?:\\d{2})?','[àa]s \\d{1,2}(?: e \\d{1,2})?','(?:ao |de )?meio[- ]dia','(?:da|de) (?:manh[ãa]|tarde|noite)','semana que vem','pr[óo]xima semana','at[ée]' ].reduce((a,x)=>a.replace(W(x),' '),txt).replace(/\s{2,}/g,' ').replace(/\s+([,.])/g,'$1').replace(/[.!?,\s]+$/,'').trim()}
+const TELAS=[['minha semana','semana'],['semana','semana'],['agenda','agenda'],['resultado','inteligencia'],['relat','relatorios'],['oportunidade','oportunidades'],['funil','oportunidades'],['campo','campo'],['carteira','carteira'],['loja','carteira'],['clientes','clientes'],['visitas','visitas'],['assistente','assistente'],['início','inicio'],['inicio','inicio']];
+function interpretar(txt,pre){
+  const t=txt.toLowerCase().trim(),q=lerQuando(t),c=acharCliente(t)||cli(pre)||null;
+  const fala=/(visitei|liguei|conversei|falei com|fui (na|no|até)|estive|passei (na|no))/.test(t);
+  if(/^(abr[ea]|abrir|mostr|ver |ir pr|vai pr|entra|me leva)/.test(t)){const cc=acharCliente(t);if(cc)return {a:'abrir',c:cc};const tl=TELAS.find(([k])=>t.includes(k));if(tl)return {a:'tela',h:tl[1],nome:tl[0]}}
+  if(/\bmeta\b|metas/.test(t)){const n=+((/(\d+)/.exec(t)||[])[1])||1;const tipo=/eib/.test(t)?'eib':/visita/.test(t)?'visitas':/reuni/.test(t)?'reunioes':/liga/.test(t)?'ligacoes':/cliente/.test(t)?'clientes':/campo/.test(t)?'campo':'livre';return {a:'meta',tipo,alvo:n,t:txt.replace(/^(cria|criar|coloca|colocar|adiciona|adicionar)?\s*(uma )?metas? (de |da semana:? )?/i,'')}}
+  const canc=/(cancel|desmarc)/.test(t),conc=/(conclu|já fiz|ja fiz|foi feit|realizei|marca como feit|finalizei)/.test(t);
+  if((canc||conc)&&!fala){const sem=segDe(HOJE),fim=iso(new Date(fromIso(sem).getTime()+6*864e5));const evs=D.eventos.filter(e=>(q.d?e.d===q.d:e.d>=iso(add(-7))&&e.d<=fim)&&(!c||e.c===c.id)&&stDe(e)!=='canc').sort((a,b)=>Math.abs(diff(fromIso(a.d)))-Math.abs(diff(fromIso(b.d))));if(evs.length)return {a:'status',ev:evs[0],st:canc?'canc':'ok',c};return {a:'escolherEv',st:canc?'canc':'ok'}}
+  if(!fala&&(/(agend|marca(r)? (uma |um )?(visita|reuni|liga|compromisso|hor)|compromisso)/.test(t)||((q.d||q.h)&&/(reuni|visita (na|no|ao|à|a )|ligar|almo|dentista|m[ée]dic|encontro|evento|dia de campo)/.test(t)&&!/(lembr|tarefa)/.test(t)))){
+    const tipo=/reuni/.test(t)?'Reunião':/liga|telefon/.test(t)?'Ligação':/campo|avalia|lavoura/.test(t)?'Campo':/visit/.test(t)?'Visita':'Compromisso';
+    const m=/(?:sobre|para tratar de|pra tratar de|assunto)\s+(.+)/i.exec(txt);
+    return {a:'agendar',tipo,c:acharCliente(t)||(pre&&cli(pre))||null,d:q.d||iso(add(1)),h:q.h||'09:00',s:(m?m[1]:limparQuando(txt.replace(/^(agend[ae]r?|marc[ae]r?)\s+/i,''))).slice(0,90),falta:[!q.d&&'a data',!q.h&&'o horário'].filter(Boolean)}}
+  if(!fala&&/(oportunidade|quer comprar|vai comprar|pedido de|interesse em|quer \d[\d.]* ?(sc|sacos))/.test(t)){const o=organizar(txt,c&&c.id);return {a:'opp',c,p:o.pr,safra:o.safra||'Safrinha 2027',sc:o.sc||''}}
+  if(!fala&&/(lembr|tarefa|n[ãa]o esquecer|tenho que|preciso|anota pra eu|anota para eu)/.test(t)){const tx=limparQuando(txt.replace(/^(me )?(lembr[ae]r?( de)?|cria(r)? (uma )?tarefa( de| para| pra)?|tarefa:?|n[ãa]o esquecer de|tenho que|preciso)\s*/i,''));return {a:'tarefa',c,t:tx?tx[0].toUpperCase()+tx.slice(1):txt,prazo:q.d||iso(add(/semana que vem|pr[óo]xima semana/.test(t)?7:1))}}
+  const o=organizar(txt,c&&c.id);
+  return {a:'anotar',c:c||cli(o.c),k:/liguei|telefon/.test(t)?'Ligação':/reuni/.test(t)?'Reunião':fala?'Visita':'Anotação',txt:txt.replace(/^(anota|anotar|registra|registrar|coloca|colocar|adiciona|adicionar)\s+(na ficha d[aoe]s? [^,:]+?\s*(que|:|,)\s*)?/i,''),org:o}
+}
+const ACOES=[['anotar','Anotar na ficha','pen'],['agendar','Agendar','cal'],['tarefa','Criar tarefa','task'],['opp','Oportunidade','funnel'],['meta','Meta da semana','star']];
+function abrirVoz(pre,auto){S.voz={txt:'',pre:pre||null,act:null};vozRender();if(auto)setTimeout(()=>{const b=$('#voz-falar');if(b&&SR)ditar($('#voz-txt'),b);else{const t=$('#voz-txt');t&&t.focus()}},80)}
+function vozEntender(forcar){const t=($('#voz-txt')||{}).value||S.voz.txt;S.voz.txt=t.trim();if(!S.voz.txt){toast('Fale ou escreva o que quer fazer');return}
+  let a=interpretar(S.voz.txt,S.voz.pre);
+  if(forcar&&forcar!==a.a){const o=organizar(S.voz.txt,(a.c&&a.c.id)||S.voz.pre);const c=a.c||cli(S.voz.pre)||null;const q=lerQuando(S.voz.txt.toLowerCase());
+    a=forcar==='agendar'?{a:'agendar',tipo:'Visita',c,d:q.d||iso(add(1)),h:q.h||'09:00',s:limparQuando(S.voz.txt).slice(0,90),falta:[]}:forcar==='tarefa'?{a:'tarefa',c,t:limparQuando(S.voz.txt),prazo:q.d||iso(add(1))}:forcar==='opp'?{a:'opp',c,p:o.pr,safra:o.safra||'Safrinha 2027',sc:o.sc||''}:forcar==='meta'?{a:'meta',tipo:'livre',alvo:1,t:S.voz.txt}:{a:'anotar',c:c||cli(o.c),k:'Anotação',txt:S.voz.txt,org:o}}
+  if(a.a==='abrir'){closeSheet();toast('Abrindo '+a.c.nome);go(a.c.tipo==='Loja'?'loja-'+a.c.id:'cliente-'+a.c.id);return}
+  if(a.a==='tela'){closeSheet();go(a.h);return}
+  S.voz.act=a;vozRender();
+}
+function vozRender(){
+  const v=S.voz,a=v.act;const selC=(id,cur,opc)=>`<select class="inp" id="${id}">${opc?'<option value="">Sem cliente</option>':''}${cliOpts(cur&&cur.id)}</select>`;
+  let corpo='';
+  if(a){const tit={anotar:['Anotar na ficha do cliente','pen'],agendar:['Agendar compromisso','cal'],tarefa:['Criar tarefa','task'],opp:['Criar oportunidade','funnel'],meta:['Meta desta semana','star'],status:['Mudar a situação do compromisso','check'],escolherEv:['Escolher compromisso','cal']}[a.a];
+    let f='';
+    if(a.a==='anotar')f=`<div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"><div class="f"><label for="vz-c">Cliente</label>${selC('vz-c',a.c)}</div><div class="f"><label for="vz-k">Tipo</label><select class="inp" id="vz-k">${['Anotação','Visita','Ligação','Reunião'].map(x=>`<option ${x===a.k?'selected':''}>${x}</option>`).join('')}</select></div></div><div class="f"><label for="vz-t">O que vai na ficha</label><textarea class="inp" id="vz-t" style="min-height:70px">${esc(a.txt)}</textarea></div>${a.org&&a.org.nx?`<label class="opt"><input type="checkbox" id="vz-nx" checked> Criar tarefa: ${esc(a.org.nx)} (${curto(fromIso(a.org.prazo))})</label>`:''}${a.org&&a.org.pr?`<label class="opt"><input type="checkbox" id="vz-op"> Criar oportunidade: ${esc(a.org.pr)}${a.org.sc?' · '+fmt(a.org.sc)+' sc':''}${a.org.safra?' · '+esc(a.org.safra):''}</label>`:''}`;
+    if(a.a==='agendar')f=`<div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px"><div class="f"><label for="vz-tp">Tipo</label><select class="inp" id="vz-tp">${['Visita','Reunião','Ligação','Campo','Compromisso'].map(x=>`<option ${x===a.tipo?'selected':''}>${x}</option>`).join('')}</select></div><div class="f"><label for="vz-c">Cliente</label>${selC('vz-c',a.c,1)}</div><div class="f"><label for="vz-d">Data</label><input class="inp" id="vz-d" type="date" value="${a.d}"></div><div class="f"><label for="vz-h">Horário</label><input class="inp" id="vz-h" type="time" value="${a.h}"></div></div><div class="f"><label for="vz-s">Assunto</label><input class="inp" id="vz-s" value="${esc(a.s)}"></div>${a.falta&&a.falta.length?`<div class="small" style="color:var(--soil)">Confira ${a.falta.join(' e ')}: não entendi na fala.</div>`:''}`;
+    if(a.a==='tarefa')f=`<div class="f"><label for="vz-t">Tarefa</label><input class="inp" id="vz-t" value="${esc(a.t)}"></div><div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"><div class="f"><label for="vz-c">Cliente</label>${selC('vz-c',a.c,1)}</div><div class="f"><label for="vz-d">Prazo</label><input class="inp" id="vz-d" type="date" value="${a.prazo}"></div></div>`;
+    if(a.a==='opp')f=`<div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px"><div class="f"><label for="vz-c">Cliente</label>${selC('vz-c',a.c)}</div><div class="f"><label for="vz-p">Produto ou híbrido</label><input class="inp" id="vz-p" list="hibs-v" value="${esc(a.p||'')}"><datalist id="hibs-v">${hibridosConhecidos().map(h=>`<option value="${esc(h)}">`).join('')}</datalist></div><div class="f"><label for="vz-sf">Safra</label><select class="inp" id="vz-sf">${SAFRAS.map(x=>`<option ${x===a.safra?'selected':''}>${x}</option>`).join('')}</select></div><div class="f"><label for="vz-sc">Sacos</label><input class="inp" id="vz-sc" type="number" min="0" value="${a.sc}"></div></div>`;
+    if(a.a==='meta')f=`<div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"><div class="f"><label for="vz-mt">Meta</label><select class="inp" id="vz-mt">${Object.entries(METAS).map(([k,l])=>`<option value="${k}" ${a.tipo===k?'selected':''}>${l}</option>`).join('')}</select></div><div class="f"><label for="vz-al">Quantidade</label><input class="inp" id="vz-al" type="number" min="1" value="${a.alvo}"></div></div><div class="f"><label for="vz-t">Descrição (para "Outra meta")</label><input class="inp" id="vz-t" value="${esc(a.tipo==='livre'?a.t:'')}"></div>`;
+    if(a.a==='escolherEv'){const sem=segDe(HOJE),fim=iso(new Date(fromIso(sem).getTime()+13*864e5));const evs=D.eventos.filter(e=>e.d>=iso(add(-7))&&e.d<=fim).sort((x,y)=>(x.d+x.h).localeCompare(y.d+y.h));
+      corpo=`<div class="voz-acao"><h3>${ic('cal')}Qual compromisso você quer ${a.st==='canc'?'cancelar':'marcar como concluído'}?</h3>${evs.length?`<div class="list">${evs.map(e=>`<button type="button" class="row" data-vzev="${e.id}"><span class="t">${curto(fromIso(e.d))}</span><div class="m"><b>${esc(e.t)}</b><small>${e.h} · ${ST[stDe(e)][0]}</small></div></button>`).join('')}</div>`:'<div class="empty-s">Nenhum compromisso nos últimos 7 e nos próximos 14 dias.</div>'}</div>`}
+    if(a.a==='status')f=`<div><b>${esc(a.ev.t)}</b><div class="small muted">${curto(fromIso(a.ev.d))} às ${a.ev.h} · hoje está como ${ST[stDe(a.ev)][0].toLowerCase()}</div></div><div class="seg" id="vz-st">${[['ok','Concluído'],['pend','Pendente'],['canc','Cancelado']].map(([k,l])=>`<button type="button" data-vzst="${k}" aria-pressed="${a.st===k}">${l}</button>`).join('')}</div>`;
+    if(a.a!=='escolherEv')corpo=`<div class="voz-acao"><h3>${ic(tit[1])}Entendi: ${tit[0]}</h3>${f}<button type="button" class="btn wide" id="voz-ok">Confirmar</button></div>
+     <div class="small muted">Não era isso? Fazer como:</div><div class="chips">${ACOES.filter(x=>x[0]!==a.a).map(([k,l])=>`<button type="button" class="chip" data-vzac="${k}">${l}</button>`).join('')}</div>`;
+  }
+  sheet('O que você quer fazer?',`<div class="f"><textarea class="inp" id="voz-txt" style="min-height:70px;font-size:15px" placeholder="Ex.: Anota na ficha do Mauri que ele quer 20 sacos de 242 na safrinha">${esc(v.txt)}</textarea></div>
+   <div class="sp" style="justify-content:flex-start;gap:8px"><button type="button" class="btn ${a?'sec':''}" data-ditar="voz-txt" id="voz-falar">${ic('mic')}Falar</button><button type="button" class="btn sec" id="voz-ent">${ic('spark')}${a?'Entender de novo':'Entender'}</button></div>
+   ${v.pre&&cli(v.pre)?`<div class="small muted">Na ficha de <b>${esc(cli(v.pre).nome)}</b>. Se não falar outro nome, vai para este cliente.</div>`:''}
+   ${corpo||`<div class="small muted">Exemplos do que dá para falar:</div><div class="stack" style="gap:6px">${['Anota na ficha do Leonardo que ele vai plantar 120 hectares de milho','Agenda visita na Bom Jesus de Xaxim sexta às 8h','Me lembra de mandar a tabela de preços para a Cláudia amanhã','O Cristiano quer 300 sacos de 242 na safrinha','Meta de 12 visitas esta semana','Cancela a reunião de amanhã','Abre a ficha da Cooperativa Alfa'].map(x=>`<button type="button" class="chip" data-vzex="${esc(x)}" style="text-align:left;white-space:normal">"${esc(x)}"</button>`).join('')}</div>`}`);
+}
+function vozConfirmar(){const a=S.voz.act,v=id=>($('#'+id)||{}).value||'';const c=cli(v('vz-c'));
+  if((a.a==='anotar'||a.a==='opp')&&!c){toast('Escolha o cliente');return}
+  let msg='Feito',dest=null;
+  if(a.a==='anotar'){const tags=['Registrado por voz'];c.tl.unshift({d:iso(HOJE),k:v('vz-k'),t:v('vz-k')==='Anotação'?'Anotação':(a.org&&a.org.as)||v('vz-k'),p:v('vz-t'),tags,novo:true,voz:true});
+    if($('#vz-nx')&&$('#vz-nx').checked)D.tarefas.push({id:Date.now(),t:a.org.nx,c:c.id,prazo:a.org.prazo,prio:'Média',done:false});
+    if($('#vz-op')&&$('#vz-op').checked)D.opps.push({id:Date.now()+1,c:c.id,p:a.org.pr,safra:a.org.safra||SAFRAS[2],sc:+a.org.sc||0,ha:0,etapa:'Apresentação',prev:iso(add(30))});
+    msg='Anotado na ficha de '+c.nome;dest=(c.tipo==='Loja'?'loja-':'cliente-')+c.id;S.tabFicha='tl'}
+  if(a.a==='agendar'){const tp=v('vz-tp');D.eventos.push(c?{id:'ev'+Date.now().toString(36),d:v('vz-d'),h:v('vz-h'),t:tp+' · '+c.nome,c:c.id,s:v('vz-s')||c.cidade,k:tp==='Campo'?'f':'v'}:{id:'ev'+Date.now().toString(36),d:v('vz-d'),h:v('vz-h'),t:(tp==='Compromisso'?'':tp+' · ')+(v('vz-s')||'Compromisso'),s:'',k:tp==='Campo'?'f':'p'});S.agDia=v('vz-d');msg='Agendado para '+curto(fromIso(v('vz-d')))+' às '+v('vz-h')}
+  if(a.a==='tarefa'){if(!v('vz-t').trim()){toast('Escreva a tarefa');return}D.tarefas.push({id:Date.now(),t:v('vz-t').trim(),c:c?c.id:'',prazo:v('vz-d'),prio:'Média',done:false});msg='Tarefa criada para '+curto(fromIso(v('vz-d')))}
+  if(a.a==='opp'){D.opps.push({id:Date.now(),c:c.id,p:v('vz-p')||'—',safra:v('vz-sf'),sc:+v('vz-sc')||0,ha:0,etapa:'Apresentação',prev:iso(add(30))});msg='Oportunidade criada para '+c.nome}
+  if(a.a==='meta'){const tipo=v('vz-mt');D.metas.push({id:'m'+Date.now().toString(36),sem:segDe(HOJE),tipo,t:tipo==='livre'?(v('vz-t')||S.voz.txt):undefined,alvo:Math.max(1,+v('vz-al')||1),feito:0});msg='Meta criada para esta semana';dest='semana';S.semana=segDe(HOJE)}
+  if(a.a==='status'){const st=($('#vz-st [aria-pressed="true"]')||{}).dataset?.vzst||a.st;a.ev.st=st;msg=a.ev.t+': '+ST[st][0].toLowerCase()}
+  S.voz=null;closeSheet();toast(msg);if(dest)go(dest);else route();
+}
 function preencherEvento(){
   const txt=($('#ev-voz').value||'').trim();if(!txt){toast('Fale ou escreva o compromisso primeiro');return}
   const t=txt.toLowerCase();
@@ -944,7 +1023,7 @@ function ditar(alvo,btn){
   const base=alvo.value.trim()?alvo.value.trim()+' ':'';btn.classList.add('ouvindo');btn.lastChild.textContent='Ouvindo… toque para parar';S.ouvindo=r;
   r.onresult=e=>{let x='';for(const res of e.results)x+=res[0].transcript;alvo.value=base+x;if(alvo.id==='r-txt'&&S.rec)S.rec.voz=true;alvo.dispatchEvent(new Event('input',{bubbles:true}))};
   r.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'O navegador não liberou o microfone aqui. Use o microfone do teclado.':e.error==='no-speech'?'Não ouvi nada. Tente de novo.':'Não consegui ouvir. Use o microfone do teclado.')};
-  r.onend=()=>{S.ouvindo=null;btn.classList.remove('ouvindo');btn.lastChild.textContent='Falar';if(alvo.id==='ev-voz'&&alvo.value.trim())preencherEvento()};
+  r.onend=()=>{S.ouvindo=null;btn.classList.remove('ouvindo');btn.lastChild.textContent='Falar';if(alvo.id==='ev-voz'&&alvo.value.trim())preencherEvento();if(alvo.id==='voz-txt'&&alvo.value.trim())vozEntender()};
   try{r.start()}catch(_){S.ouvindo=null;btn.classList.remove('ouvindo');btn.lastChild.textContent='Falar';toast('Use o microfone do teclado para ditar')}
 }
 function organizar(txt,padrao){
@@ -1049,12 +1128,64 @@ VIEWS.agenda=()=>{
   const tl=D.tarefas.filter(t=>tarefaEstado(t)===tf||(tf==='pend'&&tarefaEstado(t)==='late')).sort((a,b)=>a.prazo.localeCompare(b.prazo));
   const cnt=k=>D.tarefas.filter(t=>tarefaEstado(t)===k).length;
   const anivs=aniversarios(30);
-  return `<div class="vh"><div><h1>Agenda</h1><p class="gs"><i style="${D.exemplo?'':'background:var(--line-2)'}"></i>${D.exemplo?'Sincronizada com o Google Agenda · há 2 min':'Google Agenda: ao agendar, toque em "Adicionar ao Google Agenda"'}</p></div><div class="acts">${seg}<button type="button" class="btn" data-sheet="evento">${ic('plus',2.4)}Agendar</button></div></div>
+  return `<div class="vh"><div><h1>Agenda</h1><p class="gs"><i style="${D.exemplo?'':'background:var(--line-2)'}"></i>${D.exemplo?'Sincronizada com o Google Agenda · há 2 min':'Google Agenda: ao agendar, toque em "Adicionar ao Google Agenda"'}</p></div><div class="acts">${seg}<a class="btn sec" href="#semana" style="text-decoration:none">${ic('task')}Minha semana</a><button type="button" class="btn" data-sheet="evento">${ic('plus',2.4)}Agendar</button></div></div>
   ${top}
   <div class="grid g-dash"><div class="grid" style="align-content:start"><div class="card"><div class="ch">${quando(S.agDia)==='hoje'?'Hoje':DIAS[sel.getDay()][0].toUpperCase()+DIAS[sel.getDay()].slice(1)}, ${sel.getDate()} de ${MESES[sel.getMonth()]}<span class="small muted" style="font-weight:400">${evs.length} compromisso${evs.length===1?'':'s'}</span></div><div class="stack">${evs.length?evs.map(evtHtml).join(''):'<div class="empty-s">Dia livre. Bom para visitar quem está sem acompanhamento.</div>'}</div></div>
    ${rota.length>1?`<div class="card"><div class="ch">Rota do dia ${ic('route').replace('<svg','<svg width="18" height="18" style="color:var(--leaf)"')}</div><div class="route">${rota.map((e,i)=>`<div><span>${esc(cli(e.c).nome)} · ${esc(cli(e.c).cidade)}</span><small>${e.h}${i?` · ${[0,46,38,61][i]||40} km`:''}</small></div>`).join('')}</div><div class="small muted" style="margin-top:6px">Ordem sugerida pelo horário e pela distância. Total estimado: ${46*(rota.length-1)} km.</div></div>`:''}</div>
    <div class="grid" style="align-content:start"><div class="card"><div class="ch">Tarefas</div><div class="chips" style="margin-bottom:8px"><button type="button" class="chip" data-tf="pend" aria-pressed="${tf==='pend'}">Pendentes ${cnt('pend')+cnt('late')}</button><button type="button" class="chip" data-tf="late" aria-pressed="${tf==='late'}">Atrasadas ${cnt('late')}</button><button type="button" class="chip" data-tf="done" aria-pressed="${tf==='done'}">Concluídas ${cnt('done')}</button></div><div class="list">${tarefasHtml(tl)}</div><button type="button" class="link" data-sheet="tarefa" style="margin-top:10px">+ Nova tarefa</button></div>
    <div class="card"><div class="ch">Aniversários</div><div class="list">${anivs.map(a=>`<button type="button" class="row" data-cli="${a.c.id}"><span class="av c">${ic('cake')}</span><div class="m"><b>${esc(a.p.n)}</b><small>${esc(a.c.nome)}</small></div><span class="r">${a.quando}</span></button>`).join('')}</div></div></div></div>`;
+};
+
+/* ---------- Minha semana ---------- */
+const METAS={visitas:'Visitas a clientes',eib:'Clientes EIB visitados',reunioes:'Reuniões',ligacoes:'Ligações',clientes:'Clientes atendidos',campo:'Atividades de campo',livre:'Outra meta (escrever)'};
+const segDe=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return iso(x)};
+function progressoMeta(m){
+  if(m.tipo==='livre')return +m.feito||0;
+  const ini=m.sem,fim=iso(new Date(fromIso(m.sem).getTime()+6*864e5));
+  const rs=regs().filter(e=>e.d>=ini&&e.d<=fim&&e.k!=='Cadastro');
+  if(m.tipo==='visitas')return rs.filter(e=>VISK.includes(e.k)).length;
+  if(m.tipo==='eib')return new Set(rs.filter(e=>VISK.includes(e.k)&&catDe(e.c)==='EIB').map(e=>e.c.id)).size;
+  if(m.tipo==='reunioes')return rs.filter(e=>e.k==='Reunião').length;
+  if(m.tipo==='ligacoes')return rs.filter(e=>e.k==='Ligação').length;
+  if(m.tipo==='clientes')return new Set(rs.map(e=>e.c.id)).size;
+  if(m.tipo==='campo')return rs.filter(e=>['Dia de campo','Campo'].includes(e.k)).length+sum(D.campos,x=>x.av.filter(a=>a.d>=ini&&a.d<=fim).length);
+  return 0;
+}
+const stMeta=m=>m.st==='canc'?'canc':progressoMeta(m)>=m.alvo?'ok':'pend';
+VIEWS.semana=()=>{
+  const sem=S.semana||segDe(HOJE);S.semana=sem;
+  const ini=fromIso(sem),fim=new Date(ini.getTime()+6*864e5),fimIso=iso(fim);
+  const atual=sem===segDe(HOJE);
+  const ms=D.metas.filter(m=>m.sem===sem);
+  const evs=D.eventos.filter(e=>e.d>=sem&&e.d<=fimIso).sort((a,b)=>(a.d+a.h).localeCompare(b.d+b.h));
+  const cnt=(arr,f)=>({ok:arr.filter(x=>f(x)==='ok').length,pend:arr.filter(x=>f(x)==='pend').length,canc:arr.filter(x=>f(x)==='canc').length});
+  const cm=cnt(ms,stMeta),ce=cnt(evs,stDe);
+  const fl=S.semF||'todos';
+  const evsF=evs.filter(e=>fl==='todos'||stDe(e)===fl);
+  const anterior=iso(new Date(ini.getTime()-7*864e5));
+  const metaHtml=m=>{const pr=progressoMeta(m),st=stMeta(m),pct=Math.min(100,m.alvo?pr/m.alvo*100:0);
+    return `<div class="row" style="align-items:flex-start;${st==='canc'?'opacity:.55':''}"><span class="chk" style="${st==='ok'?'background:var(--leaf);border-color:var(--leaf)':''}">${st==='ok'?ic('check',3):''}</span><div class="m"><b style="white-space:normal;${st==='canc'?'text-decoration:line-through':''}">${esc(m.tipo==='livre'?m.t:METAS[m.tipo])}</b>
+     <div class="meter" style="margin:6px 0 4px"><i style="width:${pct}%;${st==='ok'?'':'background:var(--corn)'}"></i></div><small>${fmt(pr)} de ${fmt(m.alvo)}${m.tipo==='livre'?'':' · conta sozinho pelos registros'}</small>
+     <div class="chips" style="margin-top:6px">${m.tipo==='livre'&&st!=='canc'?(st==='ok'?`<button type="button" class="chip" data-mfeito="${m.id}|-1">Desfazer</button>`:`<button type="button" class="chip" data-mfeito="${m.id}|1">${m.alvo>1?'+1 feito':'Marcar concluída'}</button>`):''}${st==='canc'?`<button type="button" class="chip" data-mst="${m.id}|">Reativar</button>`:`<button type="button" class="chip" data-mst="${m.id}|canc">Cancelar</button>`}<button type="button" class="chip" data-sheet="meta" data-pre="${m.id}">Editar</button></div></div>
+     <span class="tag ${ST[st][1]}">${st==='ok'?'Concluída':st==='canc'?'Cancelada':'Pendente'}</span></div>`};
+  const dias=[...new Set(evsF.map(e=>e.d))];
+  const evRow=e=>{const st=stDe(e),c=cli(e.c);const passou=st==='pend'&&e.d<iso(HOJE);
+    return `<div class="row" style="align-items:flex-start;flex-wrap:wrap;${st==='canc'?'opacity:.6':''}"><span class="t">${e.h}</span><div class="m" style="min-width:160px"><b style="white-space:normal;${st==='canc'?'text-decoration:line-through':''}">${esc(e.t)}</b><small style="white-space:normal">${esc(e.s||'')}${passou?' · <span style="color:var(--risk)">a data já passou</span>':''}</small>
+     ${st==='ok'&&c&&e.k!=='x'?`<button type="button" class="link small" data-go="registrar" data-pre="${c.id}" style="margin-top:4px">Registrar como foi</button>`:''}</div>
+     <div class="seg" style="flex:none">${[['ok','Concluído'],['pend','Pendente'],['canc','Cancelado']].map(([k,l])=>`<button type="button" data-evst="${e.id}|${k}" aria-pressed="${st===k}">${l}</button>`).join('')}</div></div>`};
+  return `<div class="vh"><div><h1>Minha semana</h1><p>${curto(ini)} a ${curto(fim)}${atual?' · semana atual':''}</p></div><div class="acts"><div class="chips"><button type="button" class="chip" data-sem="-7" aria-label="Semana anterior">‹ Anterior</button>${atual?'':'<button type="button" class="chip" data-sem="0">Esta semana</button>'}<button type="button" class="chip" data-sem="7" aria-label="Próxima semana">Próxima ›</button></div></div></div>
+  <div class="kpis"><div class="kpi good"><span>Metas concluídas</span><b>${cm.ok} de ${ms.length-cm.canc}</b><div class="meter"><i style="width:${ms.length-cm.canc?cm.ok/(ms.length-cm.canc)*100:0}%"></i></div><small>${cm.canc?cm.canc+' cancelada'+(cm.canc>1?'s':''):'nenhuma cancelada'}</small></div>
+   <button type="button" class="kpi good" data-semf="ok"><span>Compromissos concluídos</span><b>${ce.ok}</b><small>de ${evs.length} na semana</small></button>
+   <button type="button" class="kpi" data-semf="pend"><span>Pendentes</span><b style="color:var(--soil)">${ce.pend}</b><small>${evs.filter(e=>stDe(e)==='pend'&&e.d<iso(HOJE)).length} com a data já passada</small></button>
+   <button type="button" class="kpi" data-semf="canc"><span>Cancelados</span><b style="color:var(--muted)">${ce.canc}</b><small>compromissos</small></button></div>
+  <div class="grid g-dash" style="align-items:start">
+   <div class="card"><div class="ch">Compromissos da semana <button type="button" class="link" data-sheet="evento">+ Agendar</button></div>
+    <div class="chips" style="margin-bottom:8px">${[['todos','Todos',evs.length],['ok','Concluídos',ce.ok],['pend','Pendentes',ce.pend],['canc','Cancelados',ce.canc]].map(([k,l,n])=>`<button type="button" class="chip" data-semf="${k}" aria-pressed="${fl===k}">${l} ${n}</button>`).join('')}</div>
+    ${dias.length?dias.map(d=>{const dt=fromIso(d);return `<div class="lbl" style="margin:12px 0 2px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600">${DIAS[dt.getDay()]}, ${curto(dt)}${d===iso(HOJE)?' · hoje':''}</div><div class="list">${evsF.filter(e=>e.d===d).map(evRow).join('')}</div>`}).join(''):`<div class="empty-s">${evs.length?'Nenhum compromisso com essa situação.':'Nenhum compromisso nesta semana.'}</div>`}</div>
+   <div class="card"><div class="ch">Metas da semana <button type="button" class="link" data-sheet="meta" data-pre="novo">+ Nova meta</button></div>
+    ${ms.length?`<div class="list">${ms.map(metaHtml).join('')}</div>`:`<div class="empty-s">Nenhuma meta para esta semana.${D.metas.some(m=>m.sem===anterior)?`<br><button type="button" class="btn sec sm" id="copiar-metas" style="margin-top:10px">Repetir as metas da semana anterior</button>`:''}</div>`}
+    <div class="small muted" style="margin-top:10px">Metas de visitas, EIBs, reuniões, ligações, clientes atendidos e atividades de campo contam sozinhas a partir dos seus registros.</div></div>
+  </div>`;
 };
 
 /* ---------- Resultados (inteligência) ---------- */
@@ -1186,11 +1317,11 @@ function sheet(title,body){
   $('#sheet').innerHTML=`<div class="sheet-bg" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${ic('x')}</button></div>${body}</div></div>`;
   const f=$('#sheet input:not([type=checkbox]),#sheet select,#sheet textarea');if(f&&matchMedia('(min-width:900px)').matches)f.focus();
 }
-function closeSheet(){if(S.ouvindo&&$('#sheet').innerHTML){try{S.ouvindo.abort()}catch(_){}S.ouvindo=null}$('#sheet').innerHTML=''}
+function closeSheet(){if(S.ouvindo&&$('#sheet').innerHTML&&$('#voz-txt')){try{S.ouvindo.abort()}catch(_){}S.ouvindo=null}if(S.ouvindo&&$('#sheet').innerHTML){try{S.ouvindo.abort()}catch(_){}S.ouvindo=null}$('#sheet').innerHTML=''}
 const cliOpts=sel=>D.clientes.map(c=>`<option value="${c.id}" ${sel===c.id?'selected':''}>${esc(c.nome)}</option>`).join('');
 const SHEETS={
  novo:()=>sheet('O que você quer registrar?',`<div class="menu-g four"><button type="button" class="main" data-go="registrar">${ic('mic')}Registrar visita</button><button type="button" data-sheet="cliente">${ic('users')}Cliente</button><button type="button" data-sheet="opp">${ic('funnel')}Oportunidade</button><button type="button" data-sheet="evento">${ic('cal')}Compromisso</button><button type="button" data-sheet="tarefa">${ic('task')}Tarefa</button><button type="button" data-sheet="campoav">${ic('field')}Campo</button><button type="button" data-sheet="novaloja" data-pre="${S.route==='carteira'&&loja(S.lojaSel)?loja(S.lojaSel).canal:''}">${ic('store')}Loja</button><button type="button" data-sheet="novaloja" data-pre="novo">${ic('coop')}Cooperativa ou revenda</button><button type="button" data-go="relatorios">${ic('doc')}Relatório</button></div>`),
- mais:()=>sheet('Mais',`<div class="menu-g">${[['carteira','Carteira por loja','store'],['visitas','Visitas','visit'],['oportunidades','Oportunidades','funnel'],['campo','Campo','field'],['inteligencia','Resultados','chart'],['assistente','Assistente','spark'],['relatorios','Relatórios','doc']].map(([k,l,i])=>`<a href="#${k}" data-close>${ic(i)}${l}</a>`).join('')}<button type="button" data-sheet="dados">${ic('gear')}Meus dados</button></div><button type="button" class="sync" data-act="sync" style="justify-content:center"><i></i><span class="off-t">${S.offline?'Sem internet · '+S.pendSync+' registros aguardando':'Sincronizado · tudo em dia'}</span></button>`),
+ mais:()=>sheet('Mais',`<div class="menu-g">${[['semana','Minha semana','task'],['carteira','Carteira por loja','store'],['visitas','Visitas','visit'],['oportunidades','Oportunidades','funnel'],['campo','Campo','field'],['inteligencia','Resultados','chart'],['assistente','Assistente','spark'],['relatorios','Relatórios','doc']].map(([k,l,i])=>`<a href="#${k}" data-close>${ic(i)}${l}</a>`).join('')}<button type="button" data-sheet="dados">${ic('gear')}Meus dados</button></div><button type="button" class="sync" data-act="sync" style="justify-content:center"><i></i><span class="off-t">${S.offline?'Sem internet · '+S.pendSync+' registros aguardando':'Sincronizado · tudo em dia'}</span></button>`),
  cliente:(pre)=>sheet('Cadastrar cliente',`<form class="form" id="form-cli"><div class="f"><label for="nc-n">Nome</label><input class="inp" id="nc-n" required placeholder="Ex.: Agropecuária São José"></div><div class="f" id="nc-cat-w"><label>Categoria</label><div class="seg" id="nc-cat"><button type="button" data-catv="EIB" aria-pressed="false">${ic('star').replace('<svg','<svg width="13" height="13" style="vertical-align:-2px"')} EIB</button><button type="button" data-catv="Massa" aria-pressed="true">Massa</button></div><div class="small muted" style="margin-top:4px">EIB: clientes principais, para visitar a cada 15 dias. Massa: demais clientes, a cada 45 dias.</div></div><div class="two"><div class="f"><label for="nc-t">Tipo</label><select class="inp" id="nc-t"><option>Produtor</option><option>Revenda</option><option>Cooperativa</option><option>Loja agropecuária</option><option>Empresa</option></select></div><div class="f"><label for="nc-c">Cidade</label><input class="inp" id="nc-c" placeholder="Cidade/UF" value="${pre&&loja(pre)?esc(loja(pre).cidade):''}"></div></div>
  <div class="f" id="nc-ha-w"><label for="nc-ha">Área total do cliente (ha)</label><input class="inp" id="nc-ha" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Ex.: 30"></div>
  <div class="f" id="nc-l-w"><label for="nc-l">Compra em qual loja</label><select class="inp" id="nc-l"><option value="">Nenhuma ou não sei</option>${lojaOpts(pre)}</select></div>
@@ -1218,6 +1349,13 @@ const SHEETS={
  tarefa:(pre)=>sheet('Nova tarefa',`<form class="form" id="form-tf"><div class="f"><label for="tf-t">O que fazer</label><input class="inp" id="tf-t" required placeholder="Ex.: enviar catálogo de híbridos"></div><div class="two"><div class="f"><label for="tf-c">Cliente</label><select class="inp" id="tf-c"><option value="">Nenhum</option>${cliOpts(pre)}</select></div><div class="f"><label for="tf-d">Prazo</label><input class="inp" id="tf-d" type="date" value="${iso(add(2))}"></div></div><div class="f"><label>Prioridade</label><div class="seg" id="tf-p"><button type="button" data-prio="Baixa" aria-pressed="false">Baixa</button><button type="button" data-prio="Média" aria-pressed="true">Média</button><button type="button" data-prio="Alta" aria-pressed="false">Alta</button></div></div><button class="btn wide" type="submit">Criar tarefa</button></form>`),
  campoav:()=>sheet('Registrar no campo',`<form class="form" id="form-ca"><div class="f"><label for="ca-c">Campo</label><select class="inp" id="ca-c">${D.campos.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}<option value="novo">+ Novo campo demonstrativo</option></select></div><div class="two"><div class="f"><label for="ca-t">Tipo</label><select class="inp" id="ca-t"><option>Avaliação de estande</option><option>Sanidade</option><option>Colheita e produtividade</option><option>Visita com produtores</option></select></div><div class="f"><label for="ca-d">Data</label><input class="inp" id="ca-d" type="date" value="${iso(HOJE)}"></div></div><div class="f"><label for="ca-o">Observações</label><textarea class="inp" id="ca-o" placeholder="O que você viu no campo"></textarea></div><div class="attach"><label>${ic('cam')}Fotos<input type="file" accept="image/*" multiple data-anexo></label></div><button class="btn wide" type="submit">Salvar avaliação</button></form>`),
  prodcampo:(pre)=>{const x=D.campos.find(c=>c.id===pre);sheet('Produtividade · '+x.nome,`<form class="form" id="form-pc"><input type="hidden" id="pc-id" value="${x.id}"><div class="small muted">Produtividade de cada híbrido em sacos por hectare. Para comparar com a concorrência, coloque a palavra "Concorrente" no nome (ex.: Concorrente A).</div><div class="stack" id="pc-rows" style="gap:6px">${(x.hib.length?x.hib:[{n:''}]).map(pcRow).join('')}</div><button type="button" class="link" id="pc-add">+ Adicionar híbrido</button><button class="btn wide" type="submit">Salvar produtividade</button></form>`)},
+ meta:(pre)=>{const m=D.metas.find(x=>x.id===pre)||{tipo:'visitas',alvo:''};const novo=!D.metas.some(x=>x.id===pre);
+  sheet(novo?'Nova meta da semana':'Editar meta',`<form class="form" id="form-meta"><input type="hidden" id="mt-id" value="${novo?'':m.id}">
+  <div class="f"><label for="mt-tipo">Meta</label><select class="inp" id="mt-tipo">${Object.entries(METAS).map(([k,l])=>`<option value="${k}" ${m.tipo===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="f" id="mt-t-w" ${m.tipo==='livre'?'':'hidden'}><label for="mt-t">Descrição</label><input class="inp" id="mt-t" value="${esc(m.t||'')}" placeholder="Ex.: Enviar o relatório do mês ao gerente"></div>
+  <div class="f"><label for="mt-alvo">Quantidade</label><input class="inp" id="mt-alvo" type="number" min="1" inputmode="numeric" value="${m.alvo||''}" placeholder="Ex.: 12" required></div>
+  <div class="small muted">Semana de ${curto(fromIso(S.semana||segDe(HOJE)))}.</div>
+  <button class="btn wide" type="submit">Salvar meta</button>${novo?'':`<button type="button" class="btn ghost wide" id="mt-del" style="color:var(--risk)">Excluir esta meta</button>`}</form>`)},
  share:()=>sheet('Participação de mercado',`<form class="form" id="form-sh"><div class="small muted">Sua estimativa de participação no milho em cada região e a meta, em %.</div><div class="stack" id="sh-rows" style="gap:6px">${(D.share.length?D.share:[{r:'',v:'',meta:''}]).map(shRow).join('')}</div><button type="button" class="link" id="sh-add">+ Adicionar região</button><button class="btn wide" type="submit">Salvar</button></form>`),
  novocampo:()=>sheet('Novo campo demonstrativo',`<form class="form" id="form-nc"><div class="f"><label for="cp-n">Nome do campo</label><input class="inp" id="cp-n" required placeholder="Ex.: Vitrine Linha São Pedro"></div><div class="two"><div class="f"><label for="cp-c">Cliente ou canal</label><select class="inp" id="cp-c"><option value="">—</option>${cliOpts()}</select></div><div class="f"><label for="cp-p">Produtor da área</label><input class="inp" id="cp-p"></div></div><div class="two"><div class="f"><label for="cp-ci">Cidade</label><input class="inp" id="cp-ci" placeholder="Cidade/UF"></div><div class="f"><label for="cp-a">Área</label><input class="inp" id="cp-a" placeholder="Ex.: 3 ha"></div></div><div class="two"><div class="f"><label for="cp-d">Plantio</label><input class="inp" id="cp-d" type="date" value="${iso(HOJE)}"></div><div class="f"><label for="cp-s">Situação</label><select class="inp" id="cp-s"><option>Planejado</option><option>Em desenvolvimento</option><option>Colhido</option></select></div></div><div class="f"><label for="cp-h">Híbridos (separe por vírgula)</label><input class="inp" id="cp-h" placeholder="Ex.: 235, 242, 3016"></div><button class="btn wide" type="submit">Criar campo</button></form>`),
  novodia:()=>sheet('Novo dia de campo',`<form class="form" id="form-nd"><div class="f"><label for="dc-n">Nome do evento</label><input class="inp" id="dc-n" required></div><div class="two"><div class="f"><label for="dc-c">Cliente ou canal</label><select class="inp" id="dc-c"><option value="">—</option>${cliOpts()}</select></div><div class="f"><label for="dc-d">Data</label><input class="inp" id="dc-d" type="date" value="${iso(add(30))}"></div></div><div class="two"><div class="f"><label for="dc-l">Local</label><input class="inp" id="dc-l" placeholder="Cidade/UF"></div><div class="f"><label for="dc-s">Situação</label><select class="inp" id="dc-s"><option>Planejado</option><option>Realizado</option></select></div></div><div class="two"><div class="f"><label for="dc-cv">Convidados</label><input class="inp" id="dc-cv" type="number" min="0" value="0"></div><div class="f"><label for="dc-cf">Confirmados</label><input class="inp" id="dc-cf" type="number" min="0" value="0"></div></div><div class="two"><div class="f"><label for="dc-p">Participantes</label><input class="inp" id="dc-p" type="number" min="0" value="0"></div><div class="f"><label for="dc-ld">Contatos novos</label><input class="inp" id="dc-ld" type="number" min="0" value="0"></div></div><button class="btn wide" type="submit">Salvar dia de campo</button></form>`),
@@ -1362,6 +1500,20 @@ document.addEventListener('click',e=>{
   if(b.id==='ed-del-ok'){const c=cli($('#ed-id').value);const nome=c.nome,wasL=c.tipo==='Loja';excluirCliente(c.id);closeSheet();toast(nome+' excluído');S.lojaSel=null;go(wasL?'carteira':'clientes');route();return}
   if(d.ditar){ditar($('#'+d.ditar),b);return}
   if(b.id==='ev-fill'){preencherEvento();return}
+  if(d.voz){abrirVoz(d.pre||(S.route==='ficha'||S.route==='carteira'?S.arg:null),true);return}
+  if(b.id==='voz-ent'){vozEntender();return}
+  if(b.id==='voz-ok'){vozConfirmar();return}
+  if(d.vzac){vozEntender(d.vzac);return}
+  if(d.vzev){const e=D.eventos.find(x=>x.id===d.vzev);S.voz.act={a:'status',ev:e,st:S.voz.act.st};vozRender();return}
+  if(d.vzex){$('#voz-txt').value=d.vzex;vozEntender();return}
+  if(d.vzst){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
+  if(d.sem!==undefined){S.semana=d.sem==='0'?segDe(HOJE):iso(new Date(fromIso(S.semana||segDe(HOJE)).getTime()+(+d.sem)*864e5+3600e3)).slice(0,10);S.semana=segDe(fromIso(S.semana));route();return}
+  if(d.semf){S.semF=S.semF===d.semf&&b.classList.contains('kpi')?'todos':d.semf;route();return}
+  if(d.evst){const [id,st]=d.evst.split('|');const e=D.eventos.find(x=>x.id===id);if(e){e.st=st;toast(e.t+': '+ST[st][0].toLowerCase())}route();return}
+  if(d.mst!==undefined){const [id,st]=d.mst.split('|');const m=D.metas.find(x=>x.id===id);if(m){m.st=st||undefined;toast(st?'Meta cancelada':'Meta reativada')}route();return}
+  if(d.mfeito){const [id,n]=d.mfeito.split('|');const m=D.metas.find(x=>x.id===id);if(m){m.feito=Math.max(0,Math.min(m.alvo,(+m.feito||0)+(+n)));if(m.feito>=m.alvo)toast('Meta concluída')}route();return}
+  if(b.id==='copiar-metas'){const ant=iso(new Date(fromIso(S.semana).getTime()-7*864e5));D.metas.filter(m=>m.sem===ant).forEach((m,i)=>D.metas.push({...m,id:'m'+Date.now().toString(36)+i,sem:S.semana,feito:0,st:undefined}));toast('Metas copiadas da semana anterior');route();return}
+  if(b.id==='mt-del'){D.metas=D.metas.filter(m=>m.id!==$('#mt-id').value);closeSheet();toast('Meta excluída');route();return}
   if(b.id==='rel-copy'){const t=$('#rel-txt');try{navigator.clipboard.writeText(t.value).then(()=>toast('Texto copiado'),()=>{t.focus();t.select();toast('Selecionei o texto: copie com Ctrl+C ou segurando o dedo')})}catch(_){t.focus();t.select()}return}
   if(b.id==='sh-add'){$('#sh-rows').insertAdjacentHTML('beforeend',shRow({}));return}
   if(d.shdel){b.closest('.sh-row').remove();return}
@@ -1376,6 +1528,7 @@ document.addEventListener('change',e=>{
   if(t.id==='f-reg'){S.regiao=t.value;renderCliList()}
   if(t.id==='nl-c'){const n=t.value==='novo';$('#nl-novo').hidden=!n;$('#nl-add').hidden=n;if(n)$('#nl-cn').focus()}
   if(t.name==='vv'){$('#vv-n').textContent=document.querySelectorAll('#vv-list input:checked').length}
+  if(t.id==='mt-tipo'){$('#mt-t-w').hidden=t.value!=='livre'}
   if(t.id==='sf-r'){S.safraR=t.value;route()}
   if(t.id==='sf-rl'){S.safraLoja=t.value;route()}
   if(t.id==='cart-sel'){go('loja-'+t.value)}
@@ -1419,6 +1572,8 @@ document.addEventListener('submit',e=>{
     D.eventos.push(c?{d:v('ev-d'),h:v('ev-h'),t:tipo+' · '+c.nome,c:c.id,s:v('ev-s')||c.cidade,k:tipo==='Campo'?'f':'v'}:{d:v('ev-d'),h:v('ev-h'),t:(tipo==='Compromisso'?'':tipo+' · ')+(v('ev-s')||'Compromisso'),s:tipo==='Compromisso'?'':'',k:tipo==='Campo'?'f':'p'});S.agDia=v('ev-d');registrarOffline();closeSheet();const ev=D.eventos[D.eventos.length-1];const g=gChk;closeSheet();go('agenda');
     if(g){setTimeout(()=>sheet('Agendado',`<div>${esc(ev.t)} · ${curto(fromIso(ev.d))} às ${ev.h}</div><div class="small muted">Toque abaixo para colocar no seu Google Agenda. Ele abre com tudo preenchido; é só salvar.</div><a class="btn wide" href="${googleLink(ev)}" target="_blank" rel="noopener" data-close>${ic('cal')}Adicionar ao Google Agenda</a><button type="button" class="btn ghost wide" data-close>Agora não</button>`),60)}else toast('Agendado');return}
   if(f.id==='form-tf'){D.tarefas.push({id:Date.now(),t:v('tf-t'),c:v('tf-c'),prazo:v('tf-d'),prio:($('#tf-p [aria-pressed="true"]')||{}).dataset.prio||'Média',done:false});registrarOffline();closeSheet();toast('Tarefa criada');route();return}
+  if(f.id==='form-meta'){const tipo=v('mt-tipo');if(tipo==='livre'&&!v('mt-t').trim()){toast('Escreva a descrição da meta');return}const id=v('mt-id');const dados={tipo,t:tipo==='livre'?v('mt-t').trim():undefined,alvo:Math.max(1,+v('mt-alvo')||1)};
+    if(id){Object.assign(D.metas.find(m=>m.id===id),dados)}else D.metas.push({id:'m'+Date.now().toString(36),sem:S.semana||segDe(HOJE),feito:0,...dados});closeSheet();toast('Meta salva');route();return}
   if(f.id==='form-sh'){D.share=[...f.querySelectorAll('.sh-row')].map(r=>({r:r.querySelector('[name=sh-r]').value.trim(),v:+r.querySelector('[name=sh-v]').value||0,meta:+r.querySelector('[name=sh-m]').value||0})).filter(x=>x.r);closeSheet();toast('Participação salva');route();return}
   if(f.id==='form-pc'){const x=D.campos.find(c=>c.id===v('pc-id'));x.hib=[...f.querySelectorAll('.pc-row')].map(r=>{const n=r.querySelector('[name=pc-n]').value.trim(),pv=r.querySelector('[name=pc-v]').value,old=x.hib.find(h=>h.n===n)||{};return n?{...old,n,prod:pv===''?undefined:+pv}:null}).filter(Boolean);closeSheet();toast('Produtividade salva');route();return}
   if(f.id==='form-nc'){const id='cp'+Date.now();D.campos.unshift({id,nome:v('cp-n'),c:v('cp-c'),produtor:v('cp-p')||'—',cidade:v('cp-ci')||'—',area:v('cp-a')||'—',plantio:v('cp-d')||iso(HOJE),status:v('cp-s'),fase:'',hib:v('cp-h').split(',').map(x=>x.trim()).filter(Boolean).map(n=>({n})),av:[]});closeSheet();toast('Campo criado');S.campoTab='campos';go('campo');route();return}
