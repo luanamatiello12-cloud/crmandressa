@@ -686,6 +686,7 @@ function salvar(){try{const j=JSON.stringify(pacote());if(j===ULTIMO)return;cons
 let SALVO=null;try{SALVO=JSON.parse(localStorage.getItem(CHAVE)||'null')}catch(e){}
 if(SALVO)aplicar(SALVO,SALVO.exemplo);else aplicar({},false);
 /* ================= Nuvem (Supabase) ================= */
+const NV_PADRAO={url:'https://dhycxzggwejxrmqnqhmy.supabase.co',key:'sb_publishable_QyIRz2nliKWI0y3T4Fv3kw__6nCMoxG'};
 const NV={cfg:null,estado:'off',msg:'Nuvem: não configurada',t:null,ocupado:false,conflito:null};
 try{NV.cfg=JSON.parse(localStorage.getItem('talhao-nuvem')||'null')}catch(e){}
 function nvGuardarCfg(){try{if(NV.cfg)localStorage.setItem('talhao-nuvem',JSON.stringify(NV.cfg));else localStorage.removeItem('talhao-nuvem')}catch(e){}}
@@ -699,7 +700,7 @@ function nvUi(){document.querySelectorAll('.nv-t').forEach(x=>x.textContent=NV.m
 function guardarCopiaLocal(motivo){try{localStorage.setItem('talhao-copia-'+Date.now(),JSON.stringify({motivo,em:new Date().toISOString(),...pacote()}));const ks=Object.keys(localStorage).filter(k=>k.startsWith('talhao-copia-')).sort();ks.slice(0,Math.max(0,ks.length-5)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 function nuvemMudou(){if(!NV.cfg)return;NV.cfg.sujo=true;nvGuardarCfg();clearTimeout(NV.t);NV.t=setTimeout(nvEnviar,1500);nvStatus('pendente',navigator.onLine?'Nuvem: enviando…':'Sem internet · salvo no aparelho')}
 async function nvEnviar(){if(!NV.cfg||NV.ocupado||NV.conflito)return;if(!navigator.onLine){nvStatus('pendente','Sem internet · salvo no aparelho');return}
-  NV.ocupado=true;try{const t=await nvRpc('talhao_salvar',{p_chave:NV.cfg.cod,p_dados:pacote()});NV.cfg.base=t;NV.cfg.sujo=false;nvGuardarCfg();nvStatus('ok','Nuvem: salvo às '+hora(t))}
+  NV.ocupado=true;try{const t=(await nvRpc('talhao_salvar',{p_chave:NV.cfg.cod,p_dados:pacote()}))||new Date().toISOString();NV.cfg.base=t;NV.cfg.sujo=false;nvGuardarCfg();nvStatus('ok','Nuvem: salvo às '+hora(t))}
   catch(e){nvStatus('erro','Nuvem: não enviou, tento de novo');clearTimeout(NV.t);NV.t=setTimeout(nvEnviar,30000)}finally{NV.ocupado=false}}
 async function nvSincronizar(manual){if(!NV.cfg||NV.ocupado)return;
   if(!navigator.onLine){nvStatus('pendente','Sem internet · salvo no aparelho');return}
@@ -1439,11 +1440,11 @@ const SHEETS={
    <textarea class="inp" id="nv-cod-txt" readonly hidden style="min-height:70px"></textarea>
    <div class="small muted">O código de conexão funciona como uma senha: quem tiver ele vê os seus dados. Guarde só para você.</div>
    <button type="button" class="btn ghost" id="nv-sair" style="justify-self:start">Desconectar este aparelho da nuvem</button>`
-  :`<div class="small muted">Para usar os mesmos dados no celular e no computador. Siga o guia "Guardar na nuvem" e depois preencha abaixo, ou cole o código de conexão de outro aparelho.</div>
+  :`<div class="small muted">Para usar os mesmos dados no celular e no computador. <b>Neste aparelho onde estão seus dados</b>, é só tocar em "Conectar à nuvem". No outro aparelho, cole antes o código de conexão.</div>
    <div class="f"><label for="nv-cola">Código de conexão (de outro aparelho)</label><textarea class="inp" id="nv-cola" style="min-height:56px" placeholder="TALHAO1:..."></textarea></div>
-   <details><summary class="link" style="cursor:pointer">Primeira vez: preencher os códigos do Supabase</summary><div class="form" style="margin-top:8px">
-    <div class="f"><label for="nv-url">Endereço do projeto (Project URL)</label><input class="inp" id="nv-url" placeholder="https://xxxxx.supabase.co" autocomplete="off"></div>
-    <div class="f"><label for="nv-key">Chave pública (anon public)</label><input class="inp" id="nv-key" placeholder="sb_publishable_... ou eyJ..." autocomplete="off"></div>
+   <details><summary class="link" style="cursor:pointer">Ver os códigos do Supabase (já preenchidos)</summary><div class="form" style="margin-top:8px">
+    <div class="f"><label for="nv-url">Endereço do projeto (Project URL)</label><input class="inp" id="nv-url" placeholder="https://xxxxx.supabase.co" autocomplete="off" value="${NV_PADRAO.url}"></div>
+    <div class="f"><label for="nv-key">Chave pública (anon public)</label><input class="inp" id="nv-key" placeholder="sb_publishable_... ou eyJ..." autocomplete="off" value="${NV_PADRAO.key}"></div>
     <div class="f"><label for="nv-cod">Código secreto (invente ou gere)</label><div class="sp" style="flex-wrap:nowrap;gap:6px"><input class="inp" id="nv-cod" autocomplete="off" placeholder="mínimo 20 letras e números"><button type="button" class="btn sec sm" id="nv-gerar">Gerar</button></div></div></div></details>
    <button type="button" class="btn" id="nv-conectar">${ic('check')}Conectar à nuvem</button>`}
   <div class="ch" style="margin:6px 0 0">Cópia de segurança</div>
@@ -1539,7 +1540,7 @@ document.addEventListener('click',e=>{
   if(d.perder){const [id,m]=d.perder.split('|');const o=D.opps.find(x=>x.id==id);o.etapa='Perdida';o.motivo=m;closeSheet();toast('Oportunidade marcada como perdida');route();return}
   if(d.copy){const v=d.copy;const ok=()=>toast('Telefone copiado: '+v);try{navigator.clipboard.writeText(v).then(ok,()=>toast(v))}catch(_){toast(v)}return}
   if(b.id==='nv-gerar'){$('#nv-cod').value=nvGerarCodigo();return}
-  if(b.id==='nv-conectar'){const cx=nvLerConexao($('#nv-cola').value);const cfg=cx?{url:cx.u,key:cx.k,cod:cx.c}:{url:$('#nv-url').value.trim(),key:$('#nv-key').value.trim(),cod:$('#nv-cod').value.trim()};
+  if(b.id==='nv-conectar'){const cx=nvLerConexao($('#nv-cola').value);const cfg=cx?{url:cx.u,key:cx.k,cod:cx.c}:{url:$('#nv-url').value.trim(),key:$('#nv-key').value.trim(),cod:$('#nv-cod').value.trim()||nvGerarCodigo()};
     if(!cx&&$('#nv-cola').value.trim()){toast('Não reconheci esse código de conexão. Cole o texto inteiro, começando com TALHAO1:');return}
     if(!/^https:\/\/.+/.test(cfg.url)||cfg.key.length<20){toast('Confira o endereço do projeto e a chave pública');return}
     if(cfg.cod.length<20){toast('O código secreto precisa de pelo menos 20 letras e números. Toque em "Gerar".');return}
